@@ -11,7 +11,9 @@ enum EntryType {
   expenseLogged('expense_logged'),
   manualNote('manual_note'),
   moodEnergyCheckin('mood_energy_checkin'),
-  momentPinned('moment_pinned');
+  momentPinned('moment_pinned'),
+  quarterlyBalanceSnapshot('quarterly_balance_snapshot'),
+  modeChanged('mode_changed');
 
   final String value;
   const EntryType(this.value);
@@ -45,6 +47,10 @@ enum EntryType {
         return isBangla ? 'মুড ও শক্তি' : 'Mood & Energy';
       case EntryType.momentPinned:
         return isBangla ? 'পিন করা মুহূর্ত' : 'Pinned Moment';
+      case EntryType.quarterlyBalanceSnapshot:
+        return isBangla ? 'ত্রৈমাসিক ব্যালেন্স স্ন্যাপশট' : 'Quarterly Balance Snapshot';
+      case EntryType.modeChanged:
+        return isBangla ? 'মোড পরিবর্তন' : 'Mode Changed';
     }
   }
 }
@@ -121,6 +127,16 @@ class JournalEntry {
         return payload['text'] ?? (isBangla ? 'বিশেষ মুহূর্ত' : 'Special Moment');
       case EntryType.manualNote:
         return payload['text'] ?? (isBangla ? 'নোট' : 'Note');
+      case EntryType.quarterlyBalanceSnapshot:
+        final q = payload['quarter_key'] ?? '';
+        final idx = payload['balance_index_percent'] ?? 0;
+        return isBangla
+            ? '$q ব্যালেন্স স্ন্যাপশট: $idx/১০০'
+            : '$q Balance Snapshot: $idx/100';
+      case EntryType.modeChanged:
+        final modeName = payload['mode_name'] ?? '';
+        final source = payload['switch_source'] ?? 'manual';
+        return isBangla ? 'মোড: $modeName ($source)' : 'Mode: $modeName ($source)';
     }
   }
 

@@ -59,6 +59,7 @@ class FocusSession {
   final FocusSoundscape soundscape;
   final bool wasCompleted;
   final String dayKey;
+  final String? areaId;
   final DateTime startedAt;
   final DateTime? endedAt;
 
@@ -72,6 +73,7 @@ class FocusSession {
     this.soundscape = FocusSoundscape.silence,
     this.wasCompleted = false,
     required this.dayKey,
+    this.areaId,
     required this.startedAt,
     this.endedAt,
   });
@@ -93,6 +95,8 @@ class FocusSession {
     FocusSoundscape? soundscape,
     bool? wasCompleted,
     String? dayKey,
+    String? areaId,
+    bool clearAreaId = false,
     DateTime? startedAt,
     DateTime? endedAt,
   }) {
@@ -106,6 +110,7 @@ class FocusSession {
       soundscape: soundscape ?? this.soundscape,
       wasCompleted: wasCompleted ?? this.wasCompleted,
       dayKey: dayKey ?? this.dayKey,
+      areaId: clearAreaId ? null : (areaId ?? this.areaId),
       startedAt: startedAt ?? this.startedAt,
       endedAt: endedAt ?? this.endedAt,
     );
@@ -121,6 +126,7 @@ class FocusSession {
         'soundscape': soundscape.name,
         'wasCompleted': wasCompleted,
         'dayKey': dayKey,
+        'areaId': areaId,
         'startedAt': startedAt.toIso8601String(),
         'endedAt': endedAt?.toIso8601String(),
       };
@@ -139,6 +145,7 @@ class FocusSession {
       ),
       wasCompleted: json['wasCompleted'] as bool? ?? false,
       dayKey: json['dayKey'] as String,
+      areaId: (json['areaId'] ?? json['area_id']) as String?,
       startedAt: DateTime.parse(json['startedAt'] as String),
       endedAt: json['endedAt'] != null ? DateTime.parse(json['endedAt'] as String) : null,
     );

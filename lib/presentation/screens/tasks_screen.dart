@@ -4,18 +4,22 @@ import '../../core/enums/core_enums.dart';
 import '../../core/enums/task_priority.dart';
 import '../../domain/models/task_item.dart';
 import '../../domain/models/subtask_item.dart';
+import '../../domain/models/life_area.dart';
+import '../../domain/services/area_service.dart';
 import '../../domain/services/planner_algorithm.dart';
 import '../../domain/services/task_service.dart';
 import '../widgets/task_card.dart';
 
 class TasksScreen extends StatefulWidget {
   final TaskService taskService;
+  final AreaService? areaService;
   final VoidCallback onDataChanged;
   final bool isBangla;
 
   const TasksScreen({
     super.key,
     required this.taskService,
+    this.areaService,
     required this.onDataChanged,
     this.isBangla = false,
   });
@@ -54,6 +58,9 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
     final subtaskController = TextEditingController();
     TaskPriority priority = TaskPriority.importantNotUrgent;
     String category = 'Work';
+    String? selectedAreaId = widget.areaService?.suggestAreaIdForCategory(category);
+    bool areaEditedManually = false;
+    final areaOptions = widget.areaService?.areas ?? const <LifeArea>[];
     int estimatedMinutes = 30;
     RecurrenceType recurrence = RecurrenceType.none;
     DateTime? dueAt = DateTime.now().add(const Duration(hours: 4));
@@ -198,12 +205,51 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
                               return DropdownMenuItem(value: c, child: Text(c));
                             }).toList(),
                             onChanged: (val) {
-                              if (val != null) setModalState(() => category = val);
+                              if (val != null) {
+                                setModalState(() {
+                                  category = val;
+                                  if (!areaEditedManually && widget.areaService != null) {
+                                    selectedAreaId = widget.areaService!.suggestAreaIdForCategory(val);
+                                  }
+                                });
+                              }
                             },
                           ),
                         ),
                       ],
                     ),
+                    if (areaOptions.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        key: ValueKey('task_area_$selectedAreaId'),
+                        initialValue: selectedAreaId,
+                        dropdownColor: AppTokens.surface1,
+                        style: const TextStyle(color: AppTokens.textPrimary),
+                        decoration: InputDecoration(
+                          labelText: widget.isBangla ? 'জীবনের ক্ষেত্র (প্রস্তাবিত)' : 'Life Area (suggested)',
+                          labelStyle: const TextStyle(color: AppTokens.textSecondary),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        items: [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(widget.isBangla ? 'অনির্ধারিত' : 'Unassigned'),
+                          ),
+                          ...areaOptions.map(
+                            (a) => DropdownMenuItem<String?>(
+                              value: a.id,
+                              child: Text(a.label(isBangla: widget.isBangla)),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          setModalState(() {
+                            areaEditedManually = true;
+                            selectedAreaId = val;
+                          });
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 14),
 
                     // Subtasks section
@@ -266,6 +312,7 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
                               recurrence: recurrence,
                               dueAt: dueAt,
                               subtasks: tempSubtasks,
+                              areaId: selectedAreaId,
                             );
                             widget.onDataChanged();
                             Navigator.of(ctx).pop();

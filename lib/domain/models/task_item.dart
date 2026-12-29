@@ -19,6 +19,7 @@ class TaskItem {
   final List<String> tags;
   final bool isFrog; // "Eat the frog" indicator
   final String? projectId;
+  final String? areaId;
   final DateTime createdAt;
   final DateTime? completedAt;
 
@@ -39,6 +40,7 @@ class TaskItem {
     this.tags = const [],
     this.isFrog = false,
     this.projectId,
+    this.areaId,
     required this.createdAt,
     this.completedAt,
   });
@@ -157,6 +159,8 @@ class TaskItem {
     List<String>? tags,
     bool? isFrog,
     String? projectId,
+    String? areaId,
+    bool clearAreaId = false,
     DateTime? createdAt,
     DateTime? completedAt,
   }) {
@@ -177,6 +181,7 @@ class TaskItem {
       tags: tags ?? this.tags,
       isFrog: isFrog ?? this.isFrog,
       projectId: projectId ?? this.projectId,
+      areaId: clearAreaId ? null : (areaId ?? this.areaId),
       createdAt: createdAt ?? this.createdAt,
       completedAt: completedAt ?? this.completedAt,
     );
@@ -199,6 +204,7 @@ class TaskItem {
         'tags': tags,
         'isFrog': isFrog,
         'projectId': projectId,
+        'areaId': areaId,
         'createdAt': createdAt.toIso8601String(),
         'completedAt': completedAt?.toIso8601String(),
       };
@@ -223,6 +229,7 @@ class TaskItem {
         tags: (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
         isFrog: json['isFrog'] == true,
         projectId: json['projectId'] as String?,
+        areaId: (json['areaId'] ?? json['area_id']) as String?,
         createdAt: DateTime.parse(json['createdAt'] as String),
         completedAt: json['completedAt'] != null
             ? DateTime.parse(json['completedAt'] as String)

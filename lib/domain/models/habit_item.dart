@@ -36,6 +36,7 @@ class HabitItem {
   final int longestStreak;
   final int freezeTokens; // 0, 1, or max 2
   final String? lastCompletedDayKey;
+  final String? areaId;
   final DateTime createdAt;
 
   const HabitItem({
@@ -51,6 +52,7 @@ class HabitItem {
     this.longestStreak = 0,
     this.freezeTokens = 0,
     this.lastCompletedDayKey,
+    this.areaId,
     required this.createdAt,
   });
 
@@ -69,6 +71,8 @@ class HabitItem {
     int? longestStreak,
     int? freezeTokens,
     String? lastCompletedDayKey,
+    String? areaId,
+    bool clearAreaId = false,
     DateTime? createdAt,
   }) {
     return HabitItem(
@@ -84,6 +88,7 @@ class HabitItem {
       longestStreak: longestStreak ?? this.longestStreak,
       freezeTokens: freezeTokens ?? this.freezeTokens,
       lastCompletedDayKey: lastCompletedDayKey ?? this.lastCompletedDayKey,
+      areaId: clearAreaId ? null : (areaId ?? this.areaId),
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -101,6 +106,7 @@ class HabitItem {
         'longestStreak': longestStreak,
         'freezeTokens': freezeTokens,
         'lastCompletedDayKey': lastCompletedDayKey,
+        'areaId': areaId,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -121,6 +127,7 @@ class HabitItem {
       longestStreak: json['longestStreak'] as int? ?? 0,
       freezeTokens: json['freezeTokens'] as int? ?? 0,
       lastCompletedDayKey: json['lastCompletedDayKey'] as String?,
+      areaId: (json['areaId'] ?? json['area_id']) as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }

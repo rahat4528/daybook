@@ -4,18 +4,25 @@ import '../../core/design/app_tokens.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../data/repositories/entries_repository.dart';
 import '../../domain/models/day_page.dart';
+import '../../domain/models/life_area.dart';
 import '../../domain/models/time_capsule.dart';
+import '../../domain/services/area_service.dart';
+import '../../domain/services/mode_service.dart';
 import '../../domain/services/book_export_service.dart';
 import '../../data/database/local_storage_service.dart';
 import 'day_page_screen.dart';
 
 class BookScreen extends StatefulWidget {
   final EntriesRepository repository;
+  final AreaService? areaService;
+  final ModeService? modeService;
   final bool isBangla;
 
   const BookScreen({
     super.key,
     required this.repository,
+    this.areaService,
+    this.modeService,
     this.isBangla = false,
   });
 
@@ -29,6 +36,16 @@ class _BookScreenState extends State<BookScreen> {
   late PageController _pageController;
   int _currentPageIndex = 0;
   bool _showOnlyBookmarks = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedAreaFilterId;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -377,6 +394,124 @@ class _BookScreenState extends State<BookScreen> {
             ),
             const SizedBox(height: 18),
 
+            // Search + Area Filter (Part 15)
+            TextField(
+              controller: _searchController,
+              style: const TextStyle(color: AppTokens.textPrimary, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: locale.searchEntries,
+                hintStyle: const TextStyle(color: AppTokens.textSecondary, fontSize: 13),
+                prefixIcon: const Icon(Icons.search, color: AppTokens.textSecondary, size: 18),
+                suffixIcon: (_searchQuery.isNotEmpty || _selectedAreaFilterId != null)
+                    ? IconButton(
+                        icon: const Icon(Icons.close, color: AppTokens.textSecondary, size: 16),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {
+                            _searchQuery = '';
+                            _selectedAreaFilterId = null;
+                          });
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: AppTokens.surface1,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+                  borderSide: const BorderSide(color: AppTokens.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusPill),
+                  borderSide: const BorderSide(color: AppTokens.border),
+                ),
+              ),
+              onChanged: (val) => setState(() => _searchQuery = val),
+            ),
+            if (widget.areaService != null && widget.areaService!.areas.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(widget.isBangla ? 'সব ক্ষেত্র' : 'All Areas'),
+                      selected: _selectedAreaFilterId == null,
+                      selectedColor: AppTokens.accentLime,
+                      backgroundColor: AppTokens.surface1,
+                      labelStyle: TextStyle(
+                        color: _selectedAreaFilterId == null ? Colors.black : AppTokens.textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      onSelected: (_) => setState(() => _selectedAreaFilterId = null),
+                    ),
+                    ...widget.areaService!.areas.map(
+                      (a) => Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: ChoiceChip(
+                          avatar: Icon(
+                            resolveAreaIcon(a.iconKey),
+                            size: 13,
+                            color: _selectedAreaFilterId == a.id ? Colors.black : AppTokens.textSecondary,
+                          ),
+                          label: Text(a.label(isBangla: widget.isBangla)),
+                          selected: _selectedAreaFilterId == a.id,
+                          selectedColor: AppTokens.accentLime,
+                          backgroundColor: AppTokens.surface1,
+                          labelStyle: TextStyle(
+                            color: _selectedAreaFilterId == a.id ? Colors.black : AppTokens.textPrimary,
+                            fontSize: 11,
+                          ),
+                          onSelected: (_) => setState(() => _selectedAreaFilterId = a.id),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_searchQuery.trim().isNotEmpty || _selectedAreaFilterId != null) ...[
+              const SizedBox(height: 12),
+              Builder(builder: (_) {
+                final results = widget.repository.searchEntries(
+                  _searchQuery,
+                  areaId: _selectedAreaFilterId,
+                );
+                if (results.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      widget.isBangla ? 'কোনো মিল পাওয়া যায়নি।' : 'No matching entries found.',
+                      style: const TextStyle(color: AppTokens.textSecondary, fontSize: 12.5),
+                    ),
+                  );
+                }
+                return Column(
+                  children: results
+                      .take(10)
+                      .map(
+                        (e) => Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTokens.surface1,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppTokens.border),
+                          ),
+                          child: Text(
+                            '${e.dayKey} • ${e.displayText(isBangla: widget.isBangla)}',
+                            style: const TextStyle(color: AppTokens.textPrimary, fontSize: 12.5),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              }),
+            ],
+            const SizedBox(height: 14),
+
             // "On This Day" Throwback Card
             if (onThisDayList.isNotEmpty) ...[
               Container(
@@ -524,6 +659,8 @@ class _BookScreenState extends State<BookScreen> {
                         MaterialPageRoute(
                           builder: (_) => DayPageScreen(
                             repository: widget.repository,
+                            areaService: widget.areaService,
+                            modeService: widget.modeService,
                             initialDate: page.date,
                             isBangla: widget.isBangla,
                           ),

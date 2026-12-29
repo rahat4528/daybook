@@ -5,16 +5,25 @@ import '../../core/localization/app_localizations.dart';
 import '../../data/repositories/entries_repository.dart';
 import '../../domain/models/day_page.dart';
 import '../../domain/models/journal_entry.dart';
+import '../../domain/models/life_area.dart';
+import '../../domain/models/mode_model.dart';
+import '../../domain/services/area_service.dart';
+import '../../domain/services/mode_service.dart';
 import '../../domain/services/nightly_summary_service.dart';
+import 'modes_screen.dart';
 
 class DayPageScreen extends StatefulWidget {
   final EntriesRepository repository;
+  final AreaService? areaService;
+  final ModeService? modeService;
   final DateTime initialDate;
   final bool isBangla;
 
   const DayPageScreen({
     super.key,
     required this.repository,
+    this.areaService,
+    this.modeService,
     required this.initialDate,
     this.isBangla = false,
   });
@@ -27,6 +36,7 @@ class _DayPageScreenState extends State<DayPageScreen> {
   late DateTime _currentDate;
   late String _dayKey;
   late DayPageModel _dayPage;
+  String? _selectedAreaFilterId;
 
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _reflectionController = TextEditingController();
@@ -99,78 +109,126 @@ class _DayPageScreenState extends State<DayPageScreen> {
 
   void _showAddNoteDialog({bool isMoment = false}) {
     final textController = TextEditingController();
+    final areaOptions = widget.areaService?.areas ?? const <LifeArea>[];
+    String? selectedAreaId = widget.areaService?.suggestAreaIdForCategory('Personal');
 
     showDialog(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: AppTokens.surface2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-            side: const BorderSide(color: AppTokens.border),
-          ),
-          title: Text(
-            isMoment
-                ? (widget.isBangla ? 'পিন করা মুহূর্ত যোগ করুন' : 'Pin Special Moment')
-                : (widget.isBangla ? 'নোট লিখুন' : 'Add Note to Day'),
-            style: const TextStyle(color: AppTokens.textPrimary, fontWeight: FontWeight.bold),
-          ),
-          content: TextField(
-            controller: textController,
-            maxLines: 3,
-            style: const TextStyle(color: AppTokens.textPrimary),
-            decoration: InputDecoration(
-              hintText: widget.isBangla ? 'এখানে বিস্তারিত লিখুন...' : 'Enter details here...',
-              hintStyle: const TextStyle(color: AppTokens.textSecondary),
-              filled: true,
-              fillColor: AppTokens.surface1,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppTokens.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppTokens.accentLime),
-              ),
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: AppTokens.surface2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+              side: const BorderSide(color: AppTokens.border),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                widget.isBangla ? 'বাতিল' : 'Cancel',
-                style: const TextStyle(color: AppTokens.textSecondary),
-              ),
+            title: Text(
+              isMoment
+                  ? (widget.isBangla ? 'পিন করা মুহূর্ত যোগ করুন' : 'Pin Special Moment')
+                  : (widget.isBangla ? 'নোট লিখুন' : 'Add Note to Day'),
+              style: const TextStyle(color: AppTokens.textPrimary, fontWeight: FontWeight.bold),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTokens.accentLime,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.radiusPill)),
-              ),
-              onPressed: () {
-                final text = textController.text.trim();
-                if (text.isNotEmpty) {
-                  widget.repository.insertEntry(
-                    JournalEntry(
-                      id: 'entry_${DateTime.now().millisecondsSinceEpoch}',
-                      type: isMoment ? EntryType.momentPinned : EntryType.manualNote,
-                      ts: DateTime.now(),
-                      payload: {'note': text, 'title': text},
-                      dayKey: _dayKey,
-                      isPinned: isMoment,
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: textController,
+                    maxLines: 3,
+                    style: const TextStyle(color: AppTokens.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: widget.isBangla ? 'এখানে বিস্তারিত লিখুন...' : 'Enter details here...',
+                      hintStyle: const TextStyle(color: AppTokens.textSecondary),
+                      filled: true,
+                      fillColor: AppTokens.surface1,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppTokens.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppTokens.accentLime),
+                      ),
                     ),
-                  );
-                  Navigator.pop(ctx);
-                  _loadDay();
-                }
-              },
-              child: Text(
-                widget.isBangla ? 'সংরক্ষণ' : 'Save',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  if (areaOptions.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedAreaId,
+                      dropdownColor: AppTokens.surface2,
+                      style: const TextStyle(color: AppTokens.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: widget.isBangla ? 'ক্ষেত্র (প্রস্তাবিত)' : 'Life Area (prefilled)',
+                        labelStyle: const TextStyle(color: AppTokens.textSecondary, fontSize: 12),
+                        filled: true,
+                        fillColor: AppTokens.surface1,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: AppTokens.border),
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(widget.isBangla ? 'অনির্ধারিত' : 'Unassigned'),
+                        ),
+                        ...areaOptions.map(
+                          (a) => DropdownMenuItem<String?>(
+                            value: a.id,
+                            child: Text(a.label(isBangla: widget.isBangla)),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) => setDialogState(() => selectedAreaId = val),
+                    ),
+                  ],
+                ],
               ),
             ),
-          ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(
+                  widget.isBangla ? 'বাতিল' : 'Cancel',
+                  style: const TextStyle(color: AppTokens.textSecondary),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTokens.accentLime,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.radiusPill)),
+                ),
+                onPressed: () {
+                  final text = textController.text.trim();
+                  if (text.isNotEmpty) {
+                    widget.repository.insertEntry(
+                      JournalEntry(
+                        id: 'entry_${DateTime.now().millisecondsSinceEpoch}',
+                        type: isMoment ? EntryType.momentPinned : EntryType.manualNote,
+                        ts: DateTime.now(),
+                        payload: {
+                          'note': text,
+                          'title': text,
+                          'area_id': ?selectedAreaId,
+                        },
+                        dayKey: _dayKey,
+                        isPinned: isMoment,
+                      ),
+                    );
+                    Navigator.pop(ctx);
+                    _loadDay();
+                  }
+                },
+                child: Text(
+                  widget.isBangla ? 'সংরক্ষণ' : 'Save',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -445,6 +503,23 @@ class _DayPageScreenState extends State<DayPageScreen> {
                     label: widget.isBangla ? 'সারসংক্ষেপ' : 'Summary',
                     onTap: _generateNightlySummary,
                   ),
+                  if (widget.modeService?.activeMode != null) ...[
+                    const SizedBox(width: 8),
+                    _actionChip(
+                      icon: resolveModeIcon(widget.modeService!.activeMode!.iconKey),
+                      label: widget.modeService!.activeMode!.label(isBangla: widget.isBangla),
+                      onTap: () => Navigator.of(context)
+                          .push(
+                            MaterialPageRoute(
+                              builder: (_) => ModesScreen(
+                                modeService: widget.modeService!,
+                                isBangla: widget.isBangla,
+                              ),
+                            ),
+                          )
+                          .then((_) => _loadDay()),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -460,38 +535,94 @@ class _DayPageScreenState extends State<DayPageScreen> {
                 letterSpacing: 1.0,
               ),
             ),
+            if (widget.areaService != null && widget.areaService!.areas.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(widget.isBangla ? 'সব' : 'All'),
+                      selected: _selectedAreaFilterId == null,
+                      selectedColor: AppTokens.accentLime,
+                      backgroundColor: AppTokens.surface1,
+                      labelStyle: TextStyle(
+                        color: _selectedAreaFilterId == null ? Colors.black : AppTokens.textPrimary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      onSelected: (_) => setState(() => _selectedAreaFilterId = null),
+                    ),
+                    ...widget.areaService!.areas.map(
+                      (a) => Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: ChoiceChip(
+                          avatar: Icon(
+                            resolveAreaIcon(a.iconKey),
+                            size: 14,
+                            color: _selectedAreaFilterId == a.id ? Colors.black : AppTokens.textSecondary,
+                          ),
+                          label: Text(a.label(isBangla: widget.isBangla)),
+                          selected: _selectedAreaFilterId == a.id,
+                          selectedColor: AppTokens.accentLime,
+                          backgroundColor: AppTokens.surface1,
+                          labelStyle: TextStyle(
+                            color: _selectedAreaFilterId == a.id ? Colors.black : AppTokens.textPrimary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected: (_) => setState(() => _selectedAreaFilterId = a.id),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
 
             // Timeline Entries List
-            if (_dayPage.entries.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: AppTokens.surface1,
-                  borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-                  border: Border.all(color: AppTokens.border),
-                ),
-                child: Center(
-                  child: Text(
-                    widget.isBangla
-                        ? 'আজকের পৃষ্ঠায় এখনো কোনো ঘটনা লিপিবদ্ধ হয়নি।'
-                        : 'No events recorded for this day yet.',
-                    style: const TextStyle(color: AppTokens.textSecondary),
+            Builder(builder: (_) {
+              final visibleEntries = _selectedAreaFilterId == null
+                  ? _dayPage.entries
+                  : widget.repository.getEntriesForDayByArea(
+                      _dayKey,
+                      areaId: _selectedAreaFilterId,
+                    );
+              if (visibleEntries.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(32),
+                  decoration: BoxDecoration(
+                    color: AppTokens.surface1,
+                    borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+                    border: Border.all(color: AppTokens.border),
                   ),
-                ),
-              )
-            else
-              ListView.separated(
+                  child: Center(
+                    child: Text(
+                      _selectedAreaFilterId != null
+                          ? (widget.isBangla
+                              ? 'এই ক্ষেত্রে আজ কোনো এন্ট্রি নেই।'
+                              : 'No entries tagged with this area today.')
+                          : (widget.isBangla
+                              ? 'আজকের পৃষ্ঠায় এখনো কোনো ঘটনা লিপিবদ্ধ হয়নি।'
+                              : 'No events recorded for this day yet.'),
+                      style: const TextStyle(color: AppTokens.textSecondary),
+                    ),
+                  ),
+                );
+              }
+              return ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: _dayPage.entries.length,
+                itemCount: visibleEntries.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (ctx, index) {
-                  final entry = _dayPage.entries[index];
+                  final entry = visibleEntries[index];
                   return _buildTimelineItem(entry);
                 },
-              ),
+              );
+            }),
             const SizedBox(height: 28),
 
             // Nightly 3-Line Summary Card
@@ -692,6 +823,12 @@ class _DayPageScreenState extends State<DayPageScreen> {
         break;
       case EntryType.manualNote:
         icon = Icons.edit_note;
+        break;
+      case EntryType.quarterlyBalanceSnapshot:
+        icon = Icons.radar_outlined;
+        break;
+      case EntryType.modeChanged:
+        icon = Icons.tune;
         break;
     }
 

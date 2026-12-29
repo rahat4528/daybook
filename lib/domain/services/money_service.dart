@@ -39,6 +39,7 @@ class MoneyService extends ChangeNotifier {
     String notes = '',
     DateTime? date,
     String? linkedPersonId,
+    String? areaId,
     EntriesRepository? entriesRepo,
   }) {
     if (amountPaisa <= 0) {
@@ -59,6 +60,7 @@ class MoneyService extends ChangeNotifier {
       date: txDate,
       dayKey: dayKey,
       linkedPersonId: linkedPersonId,
+      areaId: areaId,
     );
 
     _transactions[id] = tx;
@@ -71,17 +73,40 @@ class MoneyService extends ChangeNotifier {
       dayKey: dayKey,
       payload: {
         'txId': id,
+        'transactionId': id,
         'amountPaisa': amountPaisa,
         'type': type.name,
         'category': category.name,
         'account': account.name,
         'notes': notes,
         'amountBdt': tx.amountBdt,
+        'area_id': ?areaId,
       },
     ));
 
     notifyListeners();
     return tx;
+  }
+
+  void restoreTransaction(MoneyTransaction tx) {
+    _transactions[tx.id] = tx;
+    notifyListeners();
+  }
+
+  void updateTransactionArea(String id, String? areaId) {
+    final existing = _transactions[id];
+    if (existing == null) return;
+    _transactions[id] = areaId == null
+        ? existing.copyWith(clearAreaId: true)
+        : existing.copyWith(areaId: areaId);
+    notifyListeners();
+  }
+
+  void replaceAllTransactions(List<MoneyTransaction> items) {
+    _transactions
+      ..clear()
+      ..addEntries(items.map((t) => MapEntry(t.id, t)));
+    notifyListeners();
   }
 
   bool deleteTransaction(String id) {

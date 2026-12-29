@@ -69,10 +69,28 @@ class PersonItem {
   }
 
   bool get isBirthdaySoon {
+    return isBirthdaySoonOn();
+  }
+
+  /// Checks whether this person's birthday falls within the next 7 days
+  /// starting from [referenceDate] (handles Dec -> Jan year rollover and Feb 29).
+  bool isBirthdaySoonOn([DateTime? referenceDate]) {
     if (birthday == null) return false;
-    final now = DateTime.now();
-    final thisYearBday = DateTime(now.year, birthday!.month, birthday!.day);
-    final diff = thisYearBday.difference(DateTime(now.year, now.month, now.day)).inDays;
+    final now = referenceDate ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    DateTime birthdayInYear(int year) {
+      final isFeb29 = birthday!.month == 2 && birthday!.day == 29;
+      final isLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+      final day = (isFeb29 && !isLeap) ? 28 : birthday!.day;
+      return DateTime(year, birthday!.month, day);
+    }
+
+    var nextBday = birthdayInYear(today.year);
+    if (nextBday.isBefore(today)) {
+      nextBday = birthdayInYear(today.year + 1);
+    }
+    final diff = nextBday.difference(today).inDays;
     return diff >= 0 && diff <= 7;
   }
 

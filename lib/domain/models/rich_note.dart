@@ -106,6 +106,7 @@ class RichNote {
   final String? linkUrl;
   final String? linkPreviewTitle;
   final String dayKey;
+  final String? areaId;
   final bool isPinned;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -121,6 +122,7 @@ class RichNote {
     this.linkUrl,
     this.linkPreviewTitle,
     required this.dayKey,
+    this.areaId,
     this.isPinned = false,
     required this.createdAt,
     required this.updatedAt,
@@ -137,6 +139,8 @@ class RichNote {
     String? linkUrl,
     String? linkPreviewTitle,
     String? dayKey,
+    String? areaId,
+    bool clearAreaId = false,
     bool? isPinned,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -152,6 +156,7 @@ class RichNote {
       linkUrl: linkUrl ?? this.linkUrl,
       linkPreviewTitle: linkPreviewTitle ?? this.linkPreviewTitle,
       dayKey: dayKey ?? this.dayKey,
+      areaId: clearAreaId ? null : (areaId ?? this.areaId),
       isPinned: isPinned ?? this.isPinned,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -169,6 +174,7 @@ class RichNote {
         'linkUrl': linkUrl,
         'linkPreviewTitle': linkPreviewTitle,
         'dayKey': dayKey,
+        'areaId': areaId,
         'isPinned': isPinned,
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
@@ -192,6 +198,7 @@ class RichNote {
       linkUrl: json['linkUrl'] as String?,
       linkPreviewTitle: json['linkPreviewTitle'] as String?,
       dayKey: json['dayKey'] as String,
+      areaId: (json['areaId'] ?? json['area_id']) as String?,
       isPinned: json['isPinned'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),

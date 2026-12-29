@@ -8,6 +8,8 @@ import '../models/memory_item.dart';
 import '../models/focus_session.dart';
 import '../models/rich_note.dart';
 import '../models/day_page.dart';
+import '../models/automation_rule.dart';
+import 'rule_schema_validator.dart';
 import '../../data/app_repository.dart';
 
 class AssistantToolEngine extends ChangeNotifier {
@@ -31,6 +33,12 @@ class AssistantToolEngine extends ChangeNotifier {
     'add_note',
     'start_focus',
     'search_entries',
+    'create_rule',
+  };
+
+  // Proposal-only tools (ALWAYS require explicit user approval; never auto-execute)
+  static const Set<String> proposalOnlyTools = {
+    'create_rule',
   };
 
   // Destructive actions requiring mandatory user confirmation
@@ -104,6 +112,19 @@ class AssistantToolEngine extends ChangeNotifier {
           return "Argument 'content' is required for add_note.";
         }
         break;
+      case 'create_rule':
+        final rawRule = args['rule'];
+        if (rawRule is! Map) {
+          return "Argument 'rule' (JSON object) is required for create_rule.";
+        }
+        final validation = RuleSchemaValidator.validateJson(
+          Map<String, dynamic>.from(rawRule),
+          existingRules: appRepository?.ruleRepository.getRules() ?? const [],
+        );
+        if (!validation.isValid) {
+          return 'Rule proposal rejected: ${validation.errors.join(' | ')}';
+        }
+        break;
     }
     return null;
   }
@@ -130,23 +151,40 @@ class AssistantToolEngine extends ChangeNotifier {
     }
 
     final isDestructive = destructiveTools.contains(toolName);
+    final isProposalOnly = proposalOnlyTools.contains(toolName);
+    final requiresApproval = isDestructive || isProposalOnly;
     final recordId = 'tc_${DateTime.now().microsecondsSinceEpoch}';
+
+    String? proposalMessage;
+    if (isProposalOnly && toolName == 'create_rule') {
+      final rawRule = Map<String, dynamic>.from(arguments['rule'] as Map);
+      final validation = RuleSchemaValidator.validateJson(
+        rawRule,
+        existingRules: appRepository?.ruleRepository.getRules() ?? const [],
+      );
+      proposalMessage = validation.warnings.isEmpty
+          ? 'Rule proposal validated. Review and approve before saving.'
+          : 'Rule proposal validated with warnings: ${validation.warnings.join('; ')}';
+    } else if (isDestructive) {
+      proposalMessage = 'Awaiting confirmation for high-impact action.';
+    }
 
     final initialRecord = ToolCallRecord(
       id: recordId,
       toolName: toolName,
       arguments: arguments,
-      status: isDestructive ? ToolCallStatus.proposed : ToolCallStatus.confirmed,
+      status: requiresApproval ? ToolCallStatus.proposed : ToolCallStatus.confirmed,
       isDestructive: isDestructive,
-      resultMessage: isDestructive ? "Awaiting confirmation for high-impact action." : null,
+      requiresApproval: isProposalOnly,
+      resultMessage: proposalMessage,
       timestamp: DateTime.now(),
     );
 
     _toolCallLog.add(initialRecord);
     notifyListeners();
 
-    if (isDestructive) {
-      // Must wait for user to confirm through UI
+    if (requiresApproval) {
+      // Must wait for user to confirm through UI (never auto-save rules!)
       return initialRecord;
     } else {
       // Safe to execute immediately
@@ -407,6 +445,19 @@ class AssistantToolEngine extends ChangeNotifier {
         undoDesc = "Delete note '$title'";
         undoAction = () async {
           appRepository?.inboxService.deleteNote(note.id);
+        };
+        break;
+
+      case 'create_rule':
+        final rawRule = Map<String, dynamic>.from(args['rule'] as Map);
+        final rule = AutomationRule.fromJson(rawRule).copyWith(createdBy: 'ai_proposal');
+        appRepository?.ruleRepository.saveRule(rule);
+        appRepository?.notifyDataChanged();
+        resultMessage = "Automation rule saved after approval: '${rule.name}' (${rule.id})";
+        undoDesc = "Remove rule '${rule.name}'";
+        undoAction = () async {
+          appRepository?.ruleRepository.deleteRule(rule.id);
+          appRepository?.notifyDataChanged();
         };
         break;
 

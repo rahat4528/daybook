@@ -3,6 +3,7 @@ package com.daybook.daybook.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.daybook.daybook.automation.AutomationPlatformChannel
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -13,10 +14,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED) {
 
-            // Deterministic re-registration hook:
-            // Alarms are persisted in SQLite and re-scheduled with AlarmManager.setAlarmClock
-            // upon system reboot or clock changes.
+            // Part 16: Re-register persisted INEXACT mode & rule schedules on boot/clock/timezone change.
+            AutomationPlatformChannel.reschedulePersistedSchedules(context)
         }
     }
 }
-

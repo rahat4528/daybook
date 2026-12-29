@@ -74,6 +74,7 @@ class MoneyTransaction {
   final DateTime date;
   final String dayKey;
   final String? linkedPersonId;
+  final String? areaId;
 
   const MoneyTransaction({
     required this.id,
@@ -85,6 +86,7 @@ class MoneyTransaction {
     required this.date,
     required this.dayKey,
     this.linkedPersonId,
+    this.areaId,
   });
 
   double get amountBdt => amountPaisa / 100.0;
@@ -97,6 +99,32 @@ class MoneyTransaction {
     return 'BDT $formatted';
   }
 
+  MoneyTransaction copyWith({
+    String? id,
+    int? amountPaisa,
+    TransactionType? type,
+    ExpenseCategory? category,
+    AccountLabel? account,
+    String? notes,
+    DateTime? date,
+    String? dayKey,
+    String? linkedPersonId,
+    String? areaId,
+    bool clearAreaId = false,
+  }) =>
+      MoneyTransaction(
+        id: id ?? this.id,
+        amountPaisa: amountPaisa ?? this.amountPaisa,
+        type: type ?? this.type,
+        category: category ?? this.category,
+        account: account ?? this.account,
+        notes: notes ?? this.notes,
+        date: date ?? this.date,
+        dayKey: dayKey ?? this.dayKey,
+        linkedPersonId: linkedPersonId ?? this.linkedPersonId,
+        areaId: clearAreaId ? null : (areaId ?? this.areaId),
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'amountPaisa': amountPaisa,
@@ -107,6 +135,7 @@ class MoneyTransaction {
         'date': date.toIso8601String(),
         'dayKey': dayKey,
         'linkedPersonId': linkedPersonId,
+        'areaId': areaId,
       };
 
   factory MoneyTransaction.fromJson(Map<String, dynamic> json) => MoneyTransaction(
@@ -119,5 +148,6 @@ class MoneyTransaction {
         date: DateTime.parse(json['date'] as String),
         dayKey: json['dayKey'] as String,
         linkedPersonId: json['linkedPersonId'] as String?,
+        areaId: (json['areaId'] ?? json['area_id']) as String?,
       );
 }

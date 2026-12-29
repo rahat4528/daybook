@@ -182,6 +182,21 @@ class TasksAndGoalsRepository {
     _goals[goal.id] = goal;
   }
 
+  void replaceAllGoals(List<GoalItem> goals) {
+    _goals
+      ..clear()
+      ..addEntries(goals.map((g) => MapEntry(g.id, g)));
+  }
+
+  bool updateGoalArea(String goalId, String? areaId) {
+    final goal = _goals[goalId];
+    if (goal == null) return false;
+    _goals[goalId] = areaId == null
+        ? goal.copyWith(clearAreaId: true)
+        : goal.copyWith(areaId: areaId);
+    return true;
+  }
+
   List<GoalItem> getGoals() => _goals.values.toList();
 
   void toggleMilestone(String goalId, String milestoneId) {

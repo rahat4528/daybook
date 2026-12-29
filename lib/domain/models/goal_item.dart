@@ -55,6 +55,7 @@ class GoalItem {
   final String title;
   final String description;
   final String category;
+  final String? areaId;
   final DateTime targetDate;
   final List<MilestoneItem> milestones;
   final List<String> taskIds;
@@ -65,6 +66,7 @@ class GoalItem {
     required this.title,
     this.description = '',
     this.category = 'Growth',
+    this.areaId,
     required this.targetDate,
     this.milestones = const [],
     this.taskIds = const [],
@@ -89,6 +91,8 @@ class GoalItem {
     String? title,
     String? description,
     String? category,
+    String? areaId,
+    bool clearAreaId = false,
     DateTime? targetDate,
     List<MilestoneItem>? milestones,
     List<String>? taskIds,
@@ -99,6 +103,7 @@ class GoalItem {
       title: title ?? this.title,
       description: description ?? this.description,
       category: category ?? this.category,
+      areaId: clearAreaId ? null : (areaId ?? this.areaId),
       targetDate: targetDate ?? this.targetDate,
       milestones: milestones ?? this.milestones,
       taskIds: taskIds ?? this.taskIds,
@@ -112,6 +117,7 @@ class GoalItem {
       'title': title,
       'description': description,
       'category': category,
+      'area_id': areaId,
       'target_date': targetDate.toIso8601String(),
       'milestones': milestones.map((m) => m.toJson()).toList(),
       'task_ids': taskIds,
@@ -125,6 +131,7 @@ class GoalItem {
       title: json['title'] as String,
       description: json['description'] as String? ?? '',
       category: json['category'] as String? ?? 'Growth',
+      areaId: (json['area_id'] ?? json['areaId']) as String?,
       targetDate: DateTime.parse(json['target_date'] as String),
       milestones: (json['milestones'] as List<dynamic>? ?? [])
           .map((m) => MilestoneItem.fromJson(m as Map<String, dynamic>))

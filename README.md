@@ -1,11 +1,11 @@
-# 📖 DayBook — Offline-First, Bangla-First Daily Operating System & Encrypted Life Log
+# 📖 DayBook — Offline-First, Bangla-First Daily Operating System & Life Log
 
 <div align="center">
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.29.0-02569B?logo=flutter)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.7.0-0175C2?logo=dart)](https://dart.dev)
 [![NestJS](https://img.shields.io/badge/Backend-NestJS%2010-E0234E?logo=nestjs)](https://nestjs.com)
-[![Encryption](https://img.shields.io/badge/Security-AES--256%20%7C%20SQLCipher-green.svg)](docs/threat-model.md)
+[![Storage](https://img.shields.io/badge/Storage-JSON%20v2%20(SQLCipher%20planned)-A3A3A3.svg)](docs/threat-model.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/Tests-225%20Passing%20(100%25)-brightgreen.svg)](#-empirical-measured-benchmarks)
 [![Download Android APK](https://img.shields.io/badge/Download%20APK-v1.0.0%20(54.2MB)-22C55E?logo=android&logoColor=white)](https://github.com/rahat4528/daybook/releases/latest/download/DayBook-v1.0.0.apk)
@@ -39,7 +39,7 @@ Most productivity applications isolate life into fragmented silos: one app for t
 **DayBook** reimagines personal organization through a single unifying metaphor: **every day is one page in a book**. Planning, waking up, focus sessions, habits, mood, money, people, academic study, and evening reflection all stream into that day's immutable journal log, so **the day writes itself**.
 
 ### 💡 Core Engineering Pillars
-- **100% Offline-First**: Built from the ground up to operate completely without internet connectivity. All scheduling, audio soundscapes, NLP parsing, spaced repetition, and biometric encryption execute entirely on-device.
+- **100% Offline-First**: Built from the ground up to operate completely without internet connectivity. All scheduling, audio soundscapes, NLP parsing, and spaced repetition execute entirely on-device. (Local storage is currently unencrypted JSON v2; Drift + SQLCipher + FTS5 is planned — see [`docs/threat-model.md`](docs/threat-model.md).)
 - **Bangla-First & Bilingual**: Deep linguistic support for Bangla Unicode script (`বাংলা`), English (`en_US`), and colloquial Banglish (`"shokal 7tay alarm dao"`).
 - **True OLED Black & Lime Bold (#000000 / #B6FF00)**: Ultra-minimalist aesthetic designed for high cognitive focus and maximum energy conservation on AMOLED displays.
 - **Zero-Knowledge Ciphertext Backend**: The NestJS sync server stores only authenticated, encrypted envelopes. Encryption keys never leave the user's Android hardware keystore.
@@ -86,10 +86,10 @@ Integrated **Student Mode** empowers academic learners with a mathematically ver
 - **Bilateral Debt Ledger**: Tracks money borrowed (*"I Owe Them"*) versus money lent (*"They Owe Me"*), supporting micro-repayments, remaining balances, and CSV export.
 - **Account Segregation**: Multi-account attribution across Cash, bKash, Nagad, and Bank accounts with monthly budget thresholds.
 
-### 7. 🛡️ Zero-Knowledge Ciphertext Cloud Sync & Hardware Biometrics
-- **Local Database Encryption**: AES-256 with SQLCipher; keys derived via PBKDF2-HMAC-SHA256 (100,000 rounds) backed by the Android Hardware Keystore.
-- **Server Privacy Guarantee**: The NestJS sync backend stores only blind ciphertext envelopes with Last-Write-Wins (LWW) conflict resolution. The server never holds decryption keys.
-- **Session Auto-Lock**: Biometric lock screen (fingerprint/face) with secure PIN fallback and memory tamper protection.
+### 7. 🛡️ Zero-Knowledge Sync Design & Local Storage Roadmap
+- **Local Storage Status (Honest Disclosure)**: Runtime storage currently uses **unencrypted JSON** (`daybook_state_v1.json`, schema v2) behind repository ports. Moving to **Drift + SQLCipher + FTS5** backed by the Android Hardware Keystore is scheduled as the **Storage Foundation** milestone after Part 16 and before Part 17 (see [`docs/backlog.md`](docs/backlog.md) and [`docs/threat-model.md`](docs/threat-model.md)).
+- **Backend Sync Architecture**: The NestJS sync backend stores only opaque base64 envelopes with Last-Write-Wins (LWW) conflict resolution (client HTTP sync wiring pending).
+- **Session Auto-Lock**: In-memory PIN lock service (`BiometricLockService`) with native `local_auth` integration pending.
 
 ### 8. 🤖 Schema-Validated AI Assistant Sandbox
 - **Strict Separation of Concerns**: The AI assistant never writes directly to the local database.
@@ -229,7 +229,7 @@ Key architectural trade-offs are permanently documented in [`docs/decisions/`](d
 These quantified bullet points highlight technical leadership, architecture, and performance engineering:
 
 - **Architected and delivered DayBook**, an offline-first, bilingual Android operating system and NestJS backend supporting **225 automated tests with a 100% pass rate** and **zero static analysis defects**.
-- **Engineered a zero-knowledge cloud sync store** utilizing PBKDF2-HMAC-SHA256 and AES-256 with SQLCipher, ensuring the backend server retains zero plaintext visibility while resolving multi-device concurrent writes via Last-Write-Wins (LWW) epochs and 90-day tombstone lifecycle purging.
+- **Designed a zero-knowledge sync backend** accepting opaque base64 envelopes and resolving multi-device concurrent writes via Last-Write-Wins (LWW) epochs and 90-day tombstone lifecycle purging. *(Local Drift + SQLCipher encryption on device is planned in Storage Foundation; see `docs/threat-model.md`.)*
 - **Developed a native Kotlin Wake Quest alarm platform channel** utilizing `AlarmManager.setAlarmClock()`, foreground services, and full-screen intents, achieving **100% wake-up reliability across aggressive Android OEM killers** (Xiaomi, Samsung, Oppo, Vivo).
 - **Designed an on-device rule-based Bangla & Banglish NLP parser** that achieved **100% extraction accuracy across 105 complex phrasing patterns**, decomposing colloquial Bengali time phrases and agglutinative suffixes with zero cloud latency.
 - **Implemented a sandboxed AI assistant runtime** executing across **14 allowlisted tools with 100% schema validation precision**, multi-round confirmation gates for destructive actions, and full undo stack support.

@@ -50,11 +50,16 @@ class DayBookSchemaRegistry {
         'recurrence_rule TEXT',
         'reminder_offsets TEXT', // JSON array of offsets in minutes
         'is_frog INTEGER NOT NULL DEFAULT 0', // Eat the frog designation
+        'area_id TEXT REFERENCES areas(id) ON DELETE SET NULL',
         'created_at INTEGER NOT NULL',
         'completed_at INTEGER',
       ],
       primaryKeys: ['id'],
-      indexes: ['CREATE INDEX idx_tasks_due_at ON tasks(due_at)', 'CREATE INDEX idx_tasks_status ON tasks(status)'],
+      indexes: [
+        'CREATE INDEX idx_tasks_due_at ON tasks(due_at)',
+        'CREATE INDEX idx_tasks_status ON tasks(status)',
+        'CREATE INDEX idx_tasks_area_id ON tasks(area_id)',
+      ],
     ),
     TableSchemaDefinition(
       tableName: 'subtasks',
@@ -88,8 +93,10 @@ class DayBookSchemaRegistry {
         'target_date INTEGER',
         'progress_percent REAL NOT NULL DEFAULT 0.0',
         'status TEXT NOT NULL DEFAULT "active"',
+        'area_id TEXT REFERENCES areas(id) ON DELETE SET NULL',
       ],
       primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_goals_area_id ON goals(area_id)'],
     ),
     TableSchemaDefinition(
       tableName: 'milestones',
@@ -203,8 +210,10 @@ class DayBookSchemaRegistry {
         'streak_count INTEGER NOT NULL DEFAULT 0',
         'best_streak INTEGER NOT NULL DEFAULT 0',
         'freeze_tokens INTEGER NOT NULL DEFAULT 2',
+        'area_id TEXT REFERENCES areas(id) ON DELETE SET NULL',
       ],
       primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_habits_area_id ON habits(area_id)'],
     ),
     TableSchemaDefinition(
       tableName: 'habit_logs',
@@ -227,8 +236,10 @@ class DayBookSchemaRegistry {
         'completed_at INTEGER NOT NULL',
         'ambient_sound TEXT',
         'flip_phone_detected INTEGER NOT NULL DEFAULT 0',
+        'area_id TEXT REFERENCES areas(id) ON DELETE SET NULL',
       ],
       primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_focus_sessions_area_id ON focus_sessions(area_id)'],
     ),
 
     // 6. Notes, Captures & Attachments
@@ -240,10 +251,12 @@ class DayBookSchemaRegistry {
         'body TEXT NOT NULL',
         'pinned INTEGER NOT NULL DEFAULT 0',
         'day_key TEXT NOT NULL',
+        'area_id TEXT REFERENCES areas(id) ON DELETE SET NULL',
         'created_at INTEGER NOT NULL',
         'updated_at INTEGER NOT NULL',
       ],
       primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_notes_area_id ON notes(area_id)'],
     ),
     TableSchemaDefinition(
       tableName: 'captures',
@@ -281,9 +294,11 @@ class DayBookSchemaRegistry {
         'account_id TEXT REFERENCES accounts(id)',
         'day_key TEXT NOT NULL',
         'notes TEXT',
+        'area_id TEXT REFERENCES areas(id) ON DELETE SET NULL',
         'logged_at INTEGER NOT NULL',
       ],
       primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_expenses_area_id ON expenses(area_id)'],
     ),
     TableSchemaDefinition(
       tableName: 'budgets',
@@ -500,5 +515,281 @@ class DayBookSchemaRegistry {
       ],
       primaryKeys: ['id'],
     ),
+
+    // 11. Part 15 — Life Areas, Weekly Targets, Quarterly Snapshots & Neglect Nudge Log (schema v2)
+    TableSchemaDefinition(
+      tableName: 'areas',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'name_en TEXT NOT NULL',
+        'name_bn TEXT NOT NULL',
+        'icon_key TEXT NOT NULL',
+        'line_style TEXT NOT NULL DEFAULT "solid"',
+        'sort_order INTEGER NOT NULL DEFAULT 0',
+        'is_default INTEGER NOT NULL DEFAULT 0',
+        'is_archived INTEGER NOT NULL DEFAULT 0',
+        'created_at INTEGER NOT NULL',
+        'updated_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+    ),
+    TableSchemaDefinition(
+      tableName: 'area_targets',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'area_id TEXT NOT NULL REFERENCES areas(id) ON DELETE CASCADE',
+        'target_type TEXT NOT NULL CHECK (target_type IN ("hours_per_week", "touches_per_week"))',
+        'target_value REAL NOT NULL CHECK (target_value > 0)',
+        'effective_from_week TEXT NOT NULL',
+        'is_active INTEGER NOT NULL DEFAULT 1',
+        'created_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+      indexes: [
+        'CREATE UNIQUE INDEX idx_area_targets_active ON area_targets(area_id) WHERE is_active = 1',
+      ],
+    ),
+    TableSchemaDefinition(
+      tableName: 'area_snapshots',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'quarter_key TEXT NOT NULL UNIQUE',
+        'balance_index REAL NOT NULL',
+        'lambda_weight REAL NOT NULL',
+        'week_start_day INTEGER NOT NULL',
+        'spoke_metrics_json TEXT NOT NULL',
+        'entry_id TEXT REFERENCES entries(id) ON DELETE SET NULL',
+        'created_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+    ),
+    TableSchemaDefinition(
+      tableName: 'area_nudge_log',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'area_id TEXT NOT NULL REFERENCES areas(id) ON DELETE CASCADE',
+        'week_key TEXT NOT NULL',
+        'days_inactive INTEGER NOT NULL',
+        'sent_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_area_nudge_week ON area_nudge_log(week_key)'],
+    ),
+
+    // 12. Part 16 — Modes & Automations Rules Engine (schema v3)
+    TableSchemaDefinition(
+      tableName: 'modes',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'name_en TEXT NOT NULL',
+        'name_bn TEXT NOT NULL',
+        'preset_key TEXT',
+        'icon_key TEXT NOT NULL',
+        'home_layout_preset TEXT NOT NULL DEFAULT "standard"',
+        'allowed_notification_categories_json TEXT NOT NULL',
+        'planner_params_json TEXT NOT NULL',
+        'alarm_profile_json TEXT NOT NULL',
+        'active_routine_ids_json TEXT NOT NULL DEFAULT "[]"',
+        'habit_expectations_json TEXT NOT NULL DEFAULT "{}"',
+        'is_preset INTEGER NOT NULL DEFAULT 0',
+        'is_active INTEGER NOT NULL DEFAULT 0',
+        'created_at INTEGER NOT NULL',
+        'updated_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+    ),
+    TableSchemaDefinition(
+      tableName: 'mode_schedules',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'mode_id TEXT NOT NULL REFERENCES modes(id) ON DELETE CASCADE',
+        'source_type TEXT NOT NULL CHECK (source_type IN ("schedule", "place", "calendar_keyword"))',
+        'start_minute INTEGER',
+        'end_minute INTEGER',
+        'days_json TEXT NOT NULL DEFAULT "[1,2,3,4,5,6,7]"',
+        'place_id TEXT',
+        'calendar_keyword TEXT',
+        'iana_timezone TEXT',
+        'auto_switch_confirm_count INTEGER NOT NULL DEFAULT 0',
+        'auto_switch_policy TEXT NOT NULL DEFAULT "ask" CHECK (auto_switch_policy IN ("ask", "auto_allow", "auto_deny"))',
+        'enabled INTEGER NOT NULL DEFAULT 1',
+        'priority INTEGER NOT NULL DEFAULT 0',
+      ],
+      primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_mode_schedules_mode ON mode_schedules(mode_id)'],
+    ),
+    TableSchemaDefinition(
+      tableName: 'rules',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'schema_version INTEGER NOT NULL DEFAULT 1',
+        'name TEXT NOT NULL',
+        'name_bn TEXT',
+        'enabled INTEGER NOT NULL DEFAULT 1',
+        'trigger_json TEXT NOT NULL',
+        'conditions_json TEXT NOT NULL DEFAULT "[]"',
+        'actions_json TEXT NOT NULL',
+        'cooldown_minutes INTEGER NOT NULL CHECK (cooldown_minutes >= 1)',
+        'max_runs_per_day INTEGER NOT NULL CHECK (max_runs_per_day >= 1 AND max_runs_per_day <= 50)',
+        'created_by TEXT NOT NULL DEFAULT "user"',
+        'created_at INTEGER NOT NULL',
+        'updated_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+      indexes: ['CREATE INDEX idx_rules_enabled ON rules(enabled)'],
+    ),
+    TableSchemaDefinition(
+      tableName: 'rule_runs',
+      columns: [
+        'id TEXT NOT NULL PRIMARY KEY',
+        'rule_id TEXT NOT NULL REFERENCES rules(id) ON DELETE CASCADE',
+        'trigger_type TEXT NOT NULL',
+        'causation_event_id TEXT',
+        'root_event_id TEXT',
+        'chain_depth INTEGER NOT NULL DEFAULT 0',
+        'status TEXT NOT NULL',
+        'reason TEXT NOT NULL',
+        'actions_result_json TEXT',
+        'day_key TEXT NOT NULL',
+        'ran_at INTEGER NOT NULL',
+      ],
+      primaryKeys: ['id'],
+      indexes: [
+        'CREATE INDEX idx_rule_runs_rule_day ON rule_runs(rule_id, day_key)',
+        'CREATE INDEX idx_rule_runs_ran_at ON rule_runs(ran_at)',
+      ],
+    ),
+  ];
+
+  /// Reference SQLite DDL statements for the v2 -> v3 (Part 16) migration.
+  static const List<String> migrationV2ToV3Ddl = [
+    '''
+CREATE TABLE IF NOT EXISTS modes (
+  id TEXT NOT NULL PRIMARY KEY,
+  name_en TEXT NOT NULL,
+  name_bn TEXT NOT NULL,
+  preset_key TEXT,
+  icon_key TEXT NOT NULL,
+  home_layout_preset TEXT NOT NULL DEFAULT 'standard',
+  allowed_notification_categories_json TEXT NOT NULL,
+  planner_params_json TEXT NOT NULL,
+  alarm_profile_json TEXT NOT NULL,
+  active_routine_ids_json TEXT NOT NULL DEFAULT '[]',
+  habit_expectations_json TEXT NOT NULL DEFAULT '{}',
+  is_preset INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS mode_schedules (
+  id TEXT NOT NULL PRIMARY KEY,
+  mode_id TEXT NOT NULL REFERENCES modes(id) ON DELETE CASCADE,
+  source_type TEXT NOT NULL CHECK (source_type IN ('schedule', 'place', 'calendar_keyword')),
+  start_minute INTEGER,
+  end_minute INTEGER,
+  days_json TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]',
+  place_id TEXT,
+  calendar_keyword TEXT,
+  iana_timezone TEXT,
+  auto_switch_confirm_count INTEGER NOT NULL DEFAULT 0,
+  auto_switch_policy TEXT NOT NULL DEFAULT 'ask' CHECK (auto_switch_policy IN ('ask', 'auto_allow', 'auto_deny')),
+  enabled INTEGER NOT NULL DEFAULT 1,
+  priority INTEGER NOT NULL DEFAULT 0
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_mode_schedules_mode ON mode_schedules(mode_id);',
+    '''
+CREATE TABLE IF NOT EXISTS rules (
+  id TEXT NOT NULL PRIMARY KEY,
+  schema_version INTEGER NOT NULL DEFAULT 1,
+  name TEXT NOT NULL,
+  name_bn TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  trigger_json TEXT NOT NULL,
+  conditions_json TEXT NOT NULL DEFAULT '[]',
+  actions_json TEXT NOT NULL,
+  cooldown_minutes INTEGER NOT NULL CHECK (cooldown_minutes >= 1),
+  max_runs_per_day INTEGER NOT NULL CHECK (max_runs_per_day >= 1 AND max_runs_per_day <= 50),
+  created_by TEXT NOT NULL DEFAULT 'user',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_rules_enabled ON rules(enabled);',
+    '''
+CREATE TABLE IF NOT EXISTS rule_runs (
+  id TEXT NOT NULL PRIMARY KEY,
+  rule_id TEXT NOT NULL REFERENCES rules(id) ON DELETE CASCADE,
+  trigger_type TEXT NOT NULL,
+  causation_event_id TEXT,
+  root_event_id TEXT,
+  chain_depth INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  actions_result_json TEXT,
+  day_key TEXT NOT NULL,
+  ran_at INTEGER NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_rule_runs_rule_day ON rule_runs(rule_id, day_key);',
+    'CREATE INDEX IF NOT EXISTS idx_rule_runs_ran_at ON rule_runs(ran_at);',
+  ];
+
+  /// Reference SQLite DDL statements for the v1 -> v2 (Part 15) migration.
+  static const List<String> migrationV1ToV2Ddl = [
+    '''
+CREATE TABLE IF NOT EXISTS areas (
+  id TEXT NOT NULL PRIMARY KEY,
+  name_en TEXT NOT NULL,
+  name_bn TEXT NOT NULL,
+  icon_key TEXT NOT NULL,
+  line_style TEXT NOT NULL DEFAULT 'solid',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS area_targets (
+  id TEXT NOT NULL PRIMARY KEY,
+  area_id TEXT NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('hours_per_week', 'touches_per_week')),
+  target_value REAL NOT NULL CHECK (target_value > 0),
+  effective_from_week TEXT NOT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);''',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_area_targets_active ON area_targets(area_id) WHERE is_active = 1;',
+    '''
+CREATE TABLE IF NOT EXISTS area_snapshots (
+  id TEXT NOT NULL PRIMARY KEY,
+  quarter_key TEXT NOT NULL UNIQUE,
+  balance_index REAL NOT NULL,
+  lambda_weight REAL NOT NULL,
+  week_start_day INTEGER NOT NULL,
+  spoke_metrics_json TEXT NOT NULL,
+  entry_id TEXT REFERENCES entries(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS area_nudge_log (
+  id TEXT NOT NULL PRIMARY KEY,
+  area_id TEXT NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
+  week_key TEXT NOT NULL,
+  days_inactive INTEGER NOT NULL,
+  sent_at INTEGER NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_area_nudge_week ON area_nudge_log(week_key);',
+    'ALTER TABLE tasks ADD COLUMN area_id TEXT REFERENCES areas(id) ON DELETE SET NULL;',
+    'ALTER TABLE habits ADD COLUMN area_id TEXT REFERENCES areas(id) ON DELETE SET NULL;',
+    'ALTER TABLE goals ADD COLUMN area_id TEXT REFERENCES areas(id) ON DELETE SET NULL;',
+    'ALTER TABLE focus_sessions ADD COLUMN area_id TEXT REFERENCES areas(id) ON DELETE SET NULL;',
+    'ALTER TABLE expenses ADD COLUMN area_id TEXT REFERENCES areas(id) ON DELETE SET NULL;',
+    'ALTER TABLE notes ADD COLUMN area_id TEXT REFERENCES areas(id) ON DELETE SET NULL;',
+    'CREATE INDEX IF NOT EXISTS idx_tasks_area_id ON tasks(area_id);',
+    'CREATE INDEX IF NOT EXISTS idx_habits_area_id ON habits(area_id);',
+    'CREATE INDEX IF NOT EXISTS idx_goals_area_id ON goals(area_id);',
+    'CREATE INDEX IF NOT EXISTS idx_focus_sessions_area_id ON focus_sessions(area_id);',
+    'CREATE INDEX IF NOT EXISTS idx_expenses_area_id ON expenses(area_id);',
+    'CREATE INDEX IF NOT EXISTS idx_notes_area_id ON notes(area_id);',
   ];
 }

@@ -9,8 +9,38 @@ class HabitService extends ChangeNotifier {
   final List<HabitLog> _logs = [];
 
   List<HabitItem> get habits => _habits.values.toList();
+  List<HabitLog> get allLogs => List.unmodifiable(_logs);
 
   HabitItem? getHabit(String id) => _habits[id];
+
+  void restoreLog(HabitLog log) {
+    _logs.add(log);
+    notifyListeners();
+  }
+
+  void replaceAllHabits(List<HabitItem> items) {
+    _habits
+      ..clear()
+      ..addEntries(items.map((h) => MapEntry(h.id, h)));
+    notifyListeners();
+  }
+
+  void replaceAllLogs(List<HabitLog> items) {
+    _logs
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
+  bool updateHabitArea(String habitId, String? areaId) {
+    final habit = _habits[habitId];
+    if (habit == null) return false;
+    _habits[habitId] = areaId == null
+        ? habit.copyWith(clearAreaId: true)
+        : habit.copyWith(areaId: areaId);
+    notifyListeners();
+    return true;
+  }
 
   List<HabitLog> getLogsForHabit(String habitId) {
     return _logs.where((l) => l.habitId == habitId).toList();
@@ -92,6 +122,7 @@ class HabitService extends ChangeNotifier {
           'name': habit.name,
           'streak': newStreak,
           'freezeTokens': newFreezeTokens,
+          if (habit.areaId != null) 'area_id': habit.areaId,
         },
         dayKey: dayKey,
         source: 'habit_tracker',

@@ -72,6 +72,7 @@ class TaskService {
     DateTime? dueAt,
     int? reminderMinutesBefore,
     List<SubtaskItem> subtasks = const [],
+    String? areaId,
   }) {
     final newTask = TaskItem(
       id: 'task_${DateTime.now().microsecondsSinceEpoch}',
@@ -85,10 +86,22 @@ class TaskService {
       dueAt: dueAt,
       reminderMinutesBefore: reminderMinutesBefore,
       subtasks: subtasks,
+      areaId: areaId,
       createdAt: DateTime.now(),
     );
     _tasks.add(newTask);
     return newTask;
+  }
+
+  /// Updates the life area assignment of a task.
+  bool updateTaskArea(String taskId, String? areaId) {
+    final index = _tasks.indexWhere((t) => t.id == taskId);
+    if (index == -1) return false;
+    final current = _tasks[index];
+    _tasks[index] = areaId == null
+        ? current.copyWith(clearAreaId: true)
+        : current.copyWith(areaId: areaId);
+    return true;
   }
 
   /// Toggles task completion. If recurring, automatically spawns next occurrence.

@@ -11,7 +11,17 @@ import '../domain/services/task_service.dart';
 import '../domain/services/memory_vault_service.dart';
 import 'repositories/entries_repository.dart';
 import 'repositories/tasks_and_goals_repository.dart';
+import 'repositories/area_repository_port.dart';
+import 'repositories/mode_rule_repository_port.dart';
+import '../domain/models/automation_rule.dart';
 import '../domain/models/habit_item.dart';
+import '../domain/models/life_area.dart';
+import '../domain/models/mode_model.dart';
+import '../domain/models/rich_note.dart';
+import '../domain/services/area_service.dart';
+import '../domain/services/mode_service.dart';
+import '../domain/services/rule_interpreter.dart';
+import '../domain/services/week_calendar.dart';
 import '../domain/services/inbox_service.dart';
 import '../domain/services/habit_service.dart';
 import '../domain/services/focus_service.dart';
@@ -43,14 +53,25 @@ class AppRepository extends ChangeNotifier {
   final PeopleService peopleService = PeopleService();
   final StudentService studentService = StudentService();
   final BiometricLockService lockService = BiometricLockService();
+  late final AreaRepositoryPort areaRepository;
+  late final ModeRepositoryPort modeRepository;
+  late final RuleRepositoryPort ruleRepository;
+  late final AppStateStorePort stateStore;
+  late final AreaService areaService;
+  late final ModeService modeService;
+  late final RuleInterpreter ruleInterpreter;
   late final InsightsService insightsService;
   late final AssistantToolEngine assistantToolEngine;
   late final AIAssistantService aiAssistantService;
+
+  final Map<String, RichNote> _notes = {};
+  List<RichNote> get notes => _notes.values.toList();
 
   List<AlarmItem> alarms = [];
   List<DailyPlanBlock> planBlocks = [];
   List<ChatMessage> chatMessages = [];
   WeatherState weatherState = WeatherState(lastUpdated: DateTime.now());
+  StorageLoadStatus? lastStorageStatus;
 
   // Settings
   bool isBangla = false;
@@ -61,7 +82,64 @@ class AppRepository extends ChangeNotifier {
   int sleepMinute = 0;
   String selectedCity = 'Dhaka';
 
-  AppRepository() {
+  AppRepository({
+    AreaRepositoryPort? areaRepository,
+    ModeRepositoryPort? modeRepository,
+    RuleRepositoryPort? ruleRepository,
+    DndControllerPort? dndController,
+    AppStateStorePort? stateStore,
+    bool seedDemoData = true,
+  }) {
+    this.areaRepository = areaRepository ??
+        InMemoryAreaRepository(
+          weekStartDay: WeekCalendar.defaultWeekStartDayFallback('bn_BD'),
+        );
+    this.modeRepository = modeRepository ?? InMemoryModeRepository();
+    this.ruleRepository = ruleRepository ?? InMemoryRuleRepository();
+    this.stateStore = stateStore ?? const LocalStorageService();
+
+    areaService = AreaService(
+      repository: this.areaRepository,
+      taskService: taskService,
+      habitService: habitService,
+      tasksAndGoalsRepository: tasksAndGoalsRepository,
+      focusService: focusService,
+      moneyService: moneyService,
+      entriesRepository: entriesRepository,
+      notesReader: () => _notes.values.toList(),
+      noteAreaUpdater: updateNoteArea,
+      onChanged: notifyDataChanged,
+    );
+    modeService = ModeService(
+      repository: this.modeRepository,
+      entriesRepository: entriesRepository,
+      habitService: habitService,
+      onChanged: notifyDataChanged,
+      onModeSwitched: (modeId, source) {
+        final now = DateTime.now();
+        ruleInterpreter.dispatchEvent(
+          RuleEvent(
+            eventId: 'evt_mode_${now.microsecondsSinceEpoch}',
+            type: RuleTriggerType.modeChanged,
+            payload: {'mode_id': modeId, 'source': source},
+            timestamp: now,
+          ),
+          RuleEvaluationSnapshot(
+            now: now,
+            activeModeId: modeId,
+          ),
+        );
+      },
+    );
+    ruleInterpreter = RuleInterpreter(
+      ruleRepository: this.ruleRepository,
+      modeService: modeService,
+      taskService: taskService,
+      focusService: focusService,
+      entriesRepository: entriesRepository,
+      dndController: dndController,
+      onChanged: notifyDataChanged,
+    );
     assistantToolEngine = AssistantToolEngine(appRepository: this);
     aiAssistantService = AIAssistantService(
       appRepository: this,
@@ -73,7 +151,28 @@ class AppRepository extends ChangeNotifier {
       focusService: focusService,
       habitService: habitService,
     );
-    _initializeSeedData();
+    if (seedDemoData) {
+      _initializeSeedData();
+    }
+  }
+
+  void addNote(RichNote note) {
+    _notes[note.id] = note;
+    notifyDataChanged();
+  }
+
+  void updateNoteArea(String noteId, String? areaId) {
+    final existing = _notes[noteId];
+    if (existing == null) return;
+    _notes[noteId] = areaId == null
+        ? existing.copyWith(clearAreaId: true)
+        : existing.copyWith(areaId: areaId);
+  }
+
+  void replaceAllNotes(List<RichNote> items) {
+    _notes
+      ..clear()
+      ..addEntries(items.map((n) => MapEntry(n.id, n)));
   }
 
   void toggleLanguage() {
@@ -107,19 +206,76 @@ class AppRepository extends ChangeNotifier {
   }
 
   Future<void> loadPersistedData() async {
-    final loaded = await LocalStorageService.loadAppState(this);
-    if (!loaded) {
-      _initializeSeedData();
-      await LocalStorageService.saveAppState(this);
+    final status = await stateStore.loadAppState(this);
+    lastStorageStatus = status;
+    if (status == StorageLoadStatus.notFound) {
+      // Fresh install: seed defaults + save v2 state.
+      if (areaRepository.getAreas(includeArchived: true).isEmpty) {
+        areaRepository.replaceAllAreas(LifeArea.defaults());
+      }
+      if (modeRepository.getModes().isEmpty) {
+        modeRepository.replaceAllModes(DayBookMode.presets());
+      }
+      await stateStore.saveAppState(this);
+    } else if (status == StorageLoadStatus.corrupted) {
+      // Fail safe: DO NOT overwrite the corrupted file or its .bak backup.
+      notifyListeners();
+      return;
     }
+    notifyListeners();
   }
 
   void savePersistedData() {
-    LocalStorageService.saveAppState(this);
+    stateStore.saveAppState(this);
   }
 
   void _initializeSeedData() {
     final now = DateTime.now();
+
+    // 0. Seed default Life Areas (Part 15) & Modes presets (Part 16)
+    areaRepository.replaceAllAreas(LifeArea.defaults(now: now));
+    modeRepository.replaceAllModes(DayBookMode.presets(now: now));
+    final currentWeek = WeekCalendar.weekKeyFor(now, areaRepository.weekStartDay);
+    areaRepository.setTarget(AreaTarget(
+      id: 'at_seed_health',
+      areaId: LifeArea.healthId,
+      targetType: AreaTargetType.touchesPerWeek,
+      targetValue: 7,
+      effectiveFromWeek: currentWeek,
+      createdAt: now,
+    ));
+    areaRepository.setTarget(AreaTarget(
+      id: 'at_seed_study_work',
+      areaId: LifeArea.studyWorkId,
+      targetType: AreaTargetType.hoursPerWeek,
+      targetValue: 10,
+      effectiveFromWeek: currentWeek,
+      createdAt: now,
+    ));
+    areaRepository.setTarget(AreaTarget(
+      id: 'at_seed_money',
+      areaId: LifeArea.moneyId,
+      targetType: AreaTargetType.touchesPerWeek,
+      targetValue: 4,
+      effectiveFromWeek: currentWeek,
+      createdAt: now,
+    ));
+    areaRepository.setTarget(AreaTarget(
+      id: 'at_seed_growth',
+      areaId: LifeArea.growthId,
+      targetType: AreaTargetType.touchesPerWeek,
+      targetValue: 5,
+      effectiveFromWeek: currentWeek,
+      createdAt: now,
+    ));
+    areaRepository.setTarget(AreaTarget(
+      id: 'at_seed_family',
+      areaId: LifeArea.familyId,
+      targetType: AreaTargetType.touchesPerWeek,
+      targetValue: 3,
+      effectiveFromWeek: currentWeek,
+      createdAt: now,
+    ));
 
     // 1. Seed Tasks
     taskService.loadTasks([
@@ -128,6 +284,7 @@ class AppRepository extends ChangeNotifier {
         title: 'Review Daybook Architecture & Platform Channels',
         notes: 'Verify Kotlin AlarmManager and on-device ML Vision hooks',
         category: 'Work',
+        areaId: LifeArea.studyWorkId,
         priority: TaskPriority.urgentImportant,
         estimatedMinutes: 45,
         dueAt: DateTime(now.year, now.month, now.day, 18, 0),
@@ -143,6 +300,7 @@ class AppRepository extends ChangeNotifier {
         title: 'Complete 30-minute English or Bangla Journal Entry',
         notes: 'Reflect on morning productivity and energy levels',
         category: 'Personal',
+        areaId: LifeArea.growthId,
         priority: TaskPriority.importantNotUrgent,
         estimatedMinutes: 30,
         dueAt: DateTime(now.year, now.month, now.day, 21, 0),
@@ -152,9 +310,11 @@ class AppRepository extends ChangeNotifier {
         id: 'task_seed_3',
         title: 'Drink 2.5 Liters of Water',
         category: 'Health',
+        areaId: LifeArea.healthId,
         priority: TaskPriority.neither,
         estimatedMinutes: 10,
         status: TaskStatus.completed,
+        completedAt: now,
         createdAt: now.subtract(const Duration(hours: 5)),
       ),
     ]);
@@ -268,6 +428,7 @@ class AppRepository extends ChangeNotifier {
         currentStreak: 5,
         longestStreak: 12,
         freezeTokens: 1,
+        areaId: LifeArea.healthId,
         createdAt: now.subtract(const Duration(days: 30)),
       ),
     );
@@ -282,6 +443,7 @@ class AppRepository extends ChangeNotifier {
         currentStreak: 7,
         longestStreak: 14,
         freezeTokens: 2,
+        areaId: LifeArea.growthId,
         createdAt: now.subtract(const Duration(days: 20)),
       ),
     );
@@ -296,6 +458,7 @@ class AppRepository extends ChangeNotifier {
         currentStreak: 3,
         longestStreak: 9,
         freezeTokens: 0,
+        areaId: LifeArea.healthId,
         createdAt: now.subtract(const Duration(days: 15)),
       ),
     );
@@ -339,6 +502,7 @@ class AppRepository extends ChangeNotifier {
       account: AccountLabel.bank,
       notes: 'Monthly Software Consulting Retainer',
       date: now.subtract(const Duration(days: 3)),
+      areaId: LifeArea.moneyId,
       entriesRepo: entriesRepository,
     );
 
@@ -349,6 +513,7 @@ class AppRepository extends ChangeNotifier {
       account: AccountLabel.bkash,
       notes: 'Bazaar & Fresh produce grocery',
       date: now.subtract(const Duration(days: 1)),
+      areaId: LifeArea.moneyId,
       entriesRepo: entriesRepository,
     );
 
@@ -359,6 +524,7 @@ class AppRepository extends ChangeNotifier {
       account: AccountLabel.cash,
       notes: 'Reference books & stationery',
       date: now,
+      areaId: LifeArea.studyWorkId,
       entriesRepo: entriesRepository,
     );
 

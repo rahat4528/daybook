@@ -4,6 +4,7 @@ import 'core/design/app_tokens.dart';
 import 'core/design/app_typography.dart';
 import 'core/design/component_gallery.dart';
 import 'data/app_repository.dart';
+import 'data/platform/automation_platform_bridge.dart';
 import 'presentation/screens/tasks_screen.dart';
 import 'presentation/screens/planner_screen.dart';
 import 'presentation/screens/alarm_screen.dart';
@@ -46,7 +47,8 @@ class _DayBookAppState extends State<DayBookApp> {
   @override
   void initState() {
     super.initState();
-    _repository = AppRepository()..addListener(_onRepositoryUpdated);
+    _repository = AppRepository(dndController: const AutomationPlatformBridge())
+      ..addListener(_onRepositoryUpdated);
     _repository.loadPersistedData();
   }
 
@@ -201,10 +203,14 @@ class _DayBookShellState extends State<DayBookShell> {
       ),
       TasksScreen(
         taskService: repo.taskService,
+        areaService: repo.areaService,
         onDataChanged: repo.notifyDataChanged,
+        isBangla: repo.isBangla,
       ),
       BookScreen(
         repository: repo.entriesRepository,
+        areaService: repo.areaService,
+        modeService: repo.modeService,
         isBangla: repo.isBangla,
       ),
       AssistantScreen(

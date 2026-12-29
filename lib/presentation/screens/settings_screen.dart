@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/design/app_tokens.dart';
 import '../../data/app_repository.dart';
+import '../../domain/services/week_calendar.dart';
+import 'areas_screen.dart';
+import 'modes_screen.dart';
+import 'rules_screen.dart';
 import 'money_screen.dart';
 import 'people_screen.dart';
 import 'student_screen.dart';
@@ -102,6 +106,106 @@ class SettingsScreen extends StatelessWidget {
               ],
               onChanged: (val) {
                 if (val != null) repository.setThemeMode(val);
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Life Areas & Balance Wheel (Part 15)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.radar_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'জীবনের ক্ষেত্র ও ব্যালেন্স চাকা' : 'Life Areas & Balance Wheel'),
+            subtitle: Text(
+              repository.isBangla
+                  ? 'সাপ্তাহিক লক্ষ্য, ব্যালেন্স ইনডেক্স ও ত্রৈমাসিক স্ন্যাপশট'
+                  : 'Weekly targets, balance index, and quarterly snapshots',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AreasScreen(
+                    areaService: repository.areaService,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Modes (Part 16)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.tune, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'মোডসমূহ' : 'Modes & Presets'),
+            subtitle: Text(
+              repository.modeService.activeMode != null
+                  ? '${repository.isBangla ? "সক্রিয়: " : "Active: "}${repository.modeService.activeMode!.label(isBangla: repository.isBangla)}'
+                  : (repository.isBangla ? 'কাজ, পড়াশোনা, পরীক্ষা, বিশ্রাম' : 'Work, Study, Exam, Ramadan, Travel, Rest day, Weekend'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ModesScreen(
+                    modeService: repository.modeService,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Automations & Rules (Part 16)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.bolt_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'নিয়ম ও অটোমেশন' : 'Automations & Rules'),
+            subtitle: Text(
+              repository.ruleInterpreter.automationsPaused
+                  ? (repository.isBangla ? 'স্থগিত আছে' : 'Paused (kill-switch active)')
+                  : '${repository.ruleRepository.getRules().length} ${repository.isBangla ? "নিয়ম" : "rules"} • ${repository.isBangla ? "স্যান্ডবক্সড" : "sandboxed"}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => RulesScreen(
+                    interpreter: repository.ruleInterpreter,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Week Start Day (Part 15 — Locale-aware)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.date_range_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'সপ্তাহ শুরুর দিন' : 'Week Start Day'),
+            subtitle: Text(
+              WeekCalendar.weekdayLabel(
+                repository.areaRepository.weekStartDay,
+                isBangla: repository.isBangla,
+              ),
+            ),
+            trailing: DropdownButton<int>(
+              value: repository.areaRepository.weekStartDay,
+              underline: const SizedBox(),
+              items: List.generate(7, (i) {
+                final wd = i + 1;
+                return DropdownMenuItem(
+                  value: wd,
+                  child: Text(WeekCalendar.weekdayLabel(wd, isBangla: repository.isBangla)),
+                );
+              }),
+              onChanged: (val) {
+                if (val != null) repository.areaService.setWeekStartDay(val);
               },
             ),
           ),

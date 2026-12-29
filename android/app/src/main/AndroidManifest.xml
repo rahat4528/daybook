@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Optional Do Not Disturb special access (Part 16 set_dnd action; user grants in Settings).
+         Note: READ_CALENDAR is intentionally NOT declared until Part 26. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:label="DayBook"
@@ -63,6 +66,15 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.daybook.daybook.ALARM_TRIGGER" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Part 16 Inexact Automation Schedule Receiver (Wake Quest retains setAlarmClock) -->
+        <receiver
+            android:name=".automation.AutomationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.daybook.daybook.AUTOMATION_TRIGGER" />
             </intent-filter>
         </receiver>
 

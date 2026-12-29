@@ -28,6 +28,17 @@ class EntriesRepository {
   }
 
   // --- CRUD & UNDO ---
+  void replaceAllEntries(List<JournalEntry> items) {
+    _entries.clear();
+    _dayPages.clear();
+    for (final e in items) {
+      _entries[e.id] = e;
+    }
+    for (final dayKey in _entries.values.map((e) => e.dayKey).toSet()) {
+      _updateDayPageCache(dayKey);
+    }
+  }
+
   void insertEntry(JournalEntry entry) {
     _entries[entry.id] = entry;
     _updateDayPageCache(entry.dayKey);
@@ -162,17 +173,33 @@ class EntriesRepository {
   }
 
   // --- SEARCH ---
-  List<JournalEntry> searchEntries(String query) {
-    if (query.trim().isEmpty) return [];
-    final lower = query.toLowerCase();
+  List<JournalEntry> searchEntries(String query, {String? areaId}) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty && (areaId == null || areaId.isEmpty)) return [];
+    final lower = trimmed.toLowerCase();
 
     return _entries.values.where((e) {
+      if (areaId != null && areaId.isNotEmpty) {
+        final entryAreaId = (e.payload['area_id'] ?? e.payload['areaId'])?.toString();
+        if (entryAreaId != areaId) return false;
+      }
+      if (lower.isEmpty) return true;
       final text = e.displayText().toLowerCase();
       final title = (e.payload['title'] ?? '').toString().toLowerCase();
       final note = (e.payload['note'] ?? '').toString().toLowerCase();
       return text.contains(lower) || title.contains(lower) || note.contains(lower);
     }).toList()
       ..sort((a, b) => b.ts.compareTo(a.ts));
+  }
+
+  /// Returns entries for a specific day filtered optionally by [areaId].
+  List<JournalEntry> getEntriesForDayByArea(String dayKey, {String? areaId}) {
+    final list = getEntriesForDay(dayKey);
+    if (areaId == null || areaId.isEmpty) return list;
+    return list.where((e) {
+      final entryAreaId = (e.payload['area_id'] ?? e.payload['areaId'])?.toString();
+      return entryAreaId == areaId;
+    }).toList();
   }
 
   // --- TIME CAPSULES ---

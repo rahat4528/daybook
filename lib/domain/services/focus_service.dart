@@ -12,9 +12,11 @@ class FocusService extends ChangeNotifier {
   int _interruptions = 0;
   String? _currentTaskId;
   String _currentTaskTitle = 'General Deep Work';
+  String? _currentAreaId;
   FocusSoundscape _soundscape = FocusSoundscape.silence;
   Timer? _timer;
   DateTime? _sessionStartedAt;
+  final List<FocusSession> _sessions = [];
 
   // Flip-to-Focus settings
   bool isFlipToFocusEnabled = true;
@@ -26,6 +28,8 @@ class FocusService extends ChangeNotifier {
   int get interruptions => _interruptions;
   String? get currentTaskId => _currentTaskId;
   String get currentTaskTitle => _currentTaskTitle;
+  String? get currentAreaId => _currentAreaId;
+  List<FocusSession> get sessions => List.unmodifiable(_sessions);
   FocusSoundscape get soundscape => _soundscape;
   bool get isFaceDown => _isFaceDown;
   int get totalFocusMinutesToday => (_targetSeconds - _secondsRemaining) ~/ 60;
@@ -44,17 +48,47 @@ class FocusService extends ChangeNotifier {
   void configureSession({
     String? taskId,
     String? taskTitle,
+    String? areaId,
     int targetMinutes = 25,
     FocusSoundscape soundscape = FocusSoundscape.silence,
   }) {
     if (_state == FocusState.running) return;
     _currentTaskId = taskId;
     _currentTaskTitle = taskTitle ?? 'General Deep Work';
+    _currentAreaId = areaId;
     _targetSeconds = targetMinutes * 60;
     _secondsRemaining = _targetSeconds;
     _soundscape = soundscape;
     _interruptions = 0;
     notifyListeners();
+  }
+
+  void restoreSession(FocusSession session) {
+    final existingIdx = _sessions.indexWhere((s) => s.id == session.id);
+    if (existingIdx >= 0) {
+      _sessions[existingIdx] = session;
+    } else {
+      _sessions.add(session);
+    }
+    notifyListeners();
+  }
+
+  void replaceAllSessions(List<FocusSession> items) {
+    _sessions
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
+  bool updateSessionArea(String sessionId, String? areaId) {
+    final idx = _sessions.indexWhere((s) => s.id == sessionId);
+    if (idx == -1) return false;
+    final current = _sessions[idx];
+    _sessions[idx] = areaId == null
+        ? current.copyWith(clearAreaId: true)
+        : current.copyWith(areaId: areaId);
+    notifyListeners();
+    return true;
   }
 
   void setSoundscape(FocusSoundscape soundscape) {
@@ -122,9 +156,12 @@ class FocusService extends ChangeNotifier {
       soundscape: _soundscape,
       wasCompleted: _secondsRemaining == 0,
       dayKey: dayKey,
+      areaId: _currentAreaId,
       startedAt: _sessionStartedAt ?? DateTime.now(),
       endedAt: DateTime.now(),
     );
+
+    _sessions.add(session);
 
     entriesRepo.insertEntry(JournalEntry(
       id: 'entry_focus_${session.id}',
@@ -137,6 +174,7 @@ class FocusService extends ChangeNotifier {
         'actualMinutes': session.actualMinutes,
         'interruptions': session.interruptions,
         'qualityScore': session.qualityScore,
+        if (_currentAreaId != null) 'area_id': _currentAreaId,
       },
       dayKey: dayKey,
       source: 'focus_zone',
