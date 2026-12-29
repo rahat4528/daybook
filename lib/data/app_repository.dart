@@ -12,15 +12,32 @@ import '../domain/services/memory_vault_service.dart';
 import 'repositories/entries_repository.dart';
 import 'repositories/tasks_and_goals_repository.dart';
 import 'repositories/area_repository_port.dart';
+import 'repositories/life_admin_repository_port.dart';
 import 'repositories/mode_rule_repository_port.dart';
+import 'repositories/place_repository_port.dart';
+import 'repositories/review_repository_port.dart';
+import 'repositories/routine_repository_port.dart';
+import 'repositories/space_repository_port.dart';
+import 'repositories/time_tracking_repository_port.dart';
 import '../domain/models/automation_rule.dart';
+import '../domain/models/accessibility_settings.dart';
 import '../domain/models/habit_item.dart';
 import '../domain/models/life_area.dart';
 import '../domain/models/mode_model.dart';
+import '../domain/models/on_device_ai_models.dart';
 import '../domain/models/rich_note.dart';
 import '../domain/services/area_service.dart';
+import '../domain/services/hands_free_voice_service.dart';
+import '../domain/services/health_connect_service.dart';
 import '../domain/services/mode_service.dart';
+import '../domain/services/life_admin_service.dart';
+import '../domain/services/on_device_ai_service.dart';
 import '../domain/services/rule_interpreter.dart';
+import '../domain/services/vault_service.dart';
+import '../domain/services/place_service.dart';
+import '../domain/services/review_service.dart';
+import '../domain/services/routine_service.dart';
+import '../domain/services/time_tracking_service.dart';
 import '../domain/services/week_calendar.dart';
 import '../domain/services/inbox_service.dart';
 import '../domain/services/habit_service.dart';
@@ -61,10 +78,25 @@ class AppRepository extends ChangeNotifier {
   late final AreaRepositoryPort areaRepository;
   late final ModeRepositoryPort modeRepository;
   late final RuleRepositoryPort ruleRepository;
+  late final LifeAdminRepositoryPort lifeAdminRepository;
+  late final PlaceRepositoryPort placeRepository;
+  late final ReviewRepositoryPort reviewRepository;
+  late final RoutineRepositoryPort routineRepository;
+  late final SpaceRepositoryPort spaceRepository;
+  late final TimeTrackingRepositoryPort timeTrackingRepository;
   late final AppStateStorePort stateStore;
   late final AreaService areaService;
   late final ModeService modeService;
   late final RuleInterpreter ruleInterpreter;
+  late final LifeAdminService lifeAdminService;
+  late final VaultService vaultService;
+  late final PlaceService placeService;
+  late final ReviewService reviewService;
+  late final RoutineService routineService;
+  late final HandsFreeVoiceService handsFreeVoiceService;
+  late final HealthConnectService healthConnectService;
+  late final OnDeviceAiService onDeviceAiService;
+  late final TimeTrackingService timeTrackingService;
   late final InsightsService insightsService;
   late final AssistantToolEngine assistantToolEngine;
   late final AIAssistantService aiAssistantService;
@@ -91,12 +123,22 @@ class AppRepository extends ChangeNotifier {
   int sleepHour = 23;
   int sleepMinute = 0;
   String selectedCity = 'Dhaka';
+  AccessibilitySettings accessibilitySettings = const AccessibilitySettings();
+  OnDeviceAiFlags onDeviceAiFlags = const OnDeviceAiFlags();
 
   AppRepository({
     AreaRepositoryPort? areaRepository,
     ModeRepositoryPort? modeRepository,
     RuleRepositoryPort? ruleRepository,
+    LifeAdminRepositoryPort? lifeAdminRepository,
+    PlaceRepositoryPort? placeRepository,
+    ReviewRepositoryPort? reviewRepository,
+    RoutineRepositoryPort? routineRepository,
+    SpaceRepositoryPort? spaceRepository,
+    TimeTrackingRepositoryPort? timeTrackingRepository,
     DndControllerPort? dndController,
+    VaultSecureWindowPort? vaultSecureWindow,
+    VaultService? vaultService,
     AppStateStorePort? stateStore,
     bool seedDemoData = true,
   }) {
@@ -106,6 +148,13 @@ class AppRepository extends ChangeNotifier {
         );
     this.modeRepository = modeRepository ?? InMemoryModeRepository();
     this.ruleRepository = ruleRepository ?? InMemoryRuleRepository();
+    this.lifeAdminRepository = lifeAdminRepository ?? InMemoryLifeAdminRepository();
+    this.placeRepository = placeRepository ?? InMemoryPlaceRepository();
+    this.reviewRepository = reviewRepository ?? InMemoryReviewRepository();
+    this.routineRepository = routineRepository ?? InMemoryRoutineRepository();
+    this.spaceRepository = spaceRepository ?? InMemorySpaceRepository();
+    this.timeTrackingRepository =
+        timeTrackingRepository ?? InMemoryTimeTrackingRepository();
     this.stateStore = stateStore ?? const LocalStorageService();
 
     areaService = AreaService(
@@ -118,12 +167,24 @@ class AppRepository extends ChangeNotifier {
       entriesRepository: entriesRepository,
       notesReader: () => _notes.values.toList(),
       noteAreaUpdater: updateNoteArea,
+      timeEntriesReader: () => this.timeTrackingRepository.getTimeEntries(),
       onChanged: notifyDataChanged,
     );
+    timeTrackingService = TimeTrackingService(
+      repository: this.timeTrackingRepository,
+      taskService: taskService,
+      areaRepository: this.areaRepository,
+      onChanged: notifyDataChanged,
+    );
+    focusService.onSessionCompleted = (session) {
+      timeTrackingService.recordFromFocusSession(session);
+    };
+    final placeSource = LocalPlaceEventSource(this.placeRepository);
     modeService = ModeService(
       repository: this.modeRepository,
       entriesRepository: entriesRepository,
       habitService: habitService,
+      placeEventSource: placeSource,
       onChanged: notifyDataChanged,
       onModeSwitched: (modeId, source) {
         final now = DateTime.now();
@@ -141,13 +202,52 @@ class AppRepository extends ChangeNotifier {
         );
       },
     );
+    routineService = RoutineService(
+      repository: this.routineRepository,
+      entriesRepository: entriesRepository,
+      onChanged: notifyDataChanged,
+    );
+    handsFreeVoiceService = HandsFreeVoiceService(
+      taskService: taskService,
+      entriesRepository: entriesRepository,
+      alarmsReader: () => alarms,
+      onChanged: notifyDataChanged,
+    );
+    healthConnectService = HealthConnectService(
+      entriesRepository: entriesRepository,
+      onChanged: notifyDataChanged,
+    );
+    onDeviceAiService = OnDeviceAiService(
+      entriesRepository: entriesRepository,
+      addNote: addNote,
+    );
     ruleInterpreter = RuleInterpreter(
       ruleRepository: this.ruleRepository,
       modeService: modeService,
       taskService: taskService,
       focusService: focusService,
       entriesRepository: entriesRepository,
+      placeEventSource: placeSource,
+      routineRunner: LiveRoutineRunner(routineService),
       dndController: dndController,
+      onChanged: notifyDataChanged,
+    );
+    lifeAdminService = LifeAdminService(
+      repository: this.lifeAdminRepository,
+      moneyService: moneyService,
+      alarmsReader: () => alarms,
+      alarmsWriter: updateAlarms,
+      onChanged: notifyDataChanged,
+    );
+    this.vaultService = vaultService ??
+        VaultService(
+          secureWindow: vaultSecureWindow ?? const NoOpVaultSecureWindow(),
+        );
+    placeService = PlaceService(
+      repository: this.placeRepository,
+      entriesRepository: entriesRepository,
+      modeService: modeService,
+      ruleInterpreter: ruleInterpreter,
       onChanged: notifyDataChanged,
     );
     assistantToolEngine = AssistantToolEngine(appRepository: this);
@@ -160,6 +260,15 @@ class AppRepository extends ChangeNotifier {
       tasksRepo: tasksAndGoalsRepository,
       focusService: focusService,
       habitService: habitService,
+    );
+    reviewService = ReviewService(
+      repository: this.reviewRepository,
+      entriesRepository: entriesRepository,
+      insightsService: insightsService,
+      areaService: areaService,
+      timeTrackingService: timeTrackingService,
+      habitService: habitService,
+      onChanged: notifyDataChanged,
     );
     tripService = TripService(entriesRepo: entriesRepository);
     linkSaverService = LinkSaverService(entriesRepo: entriesRepository);
@@ -203,6 +312,16 @@ class AppRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateAccessibilitySettings(AccessibilitySettings settings) {
+    accessibilitySettings = settings;
+    notifyDataChanged();
+  }
+
+  void updateOnDeviceAiFlags(OnDeviceAiFlags flags) {
+    onDeviceAiFlags = flags;
+    notifyDataChanged();
+  }
+
   void updateAlarms(List<AlarmItem> newAlarms) {
     alarms = List.from(newAlarms);
     notifyListeners();
@@ -234,6 +353,9 @@ class AppRepository extends ChangeNotifier {
       if (modeRepository.getModes().isEmpty) {
         modeRepository.replaceAllModes(DayBookMode.presets());
       }
+      if (routineRepository.getRoutines().isEmpty) {
+        routineService.ensureTemplatePackSeeded();
+      }
       await stateStore.saveAppState(this);
     } else if (status == StorageLoadStatus.corrupted) {
       // Fail safe: DO NOT overwrite the corrupted file or its .bak backup.
@@ -250,9 +372,10 @@ class AppRepository extends ChangeNotifier {
   void _initializeSeedData() {
     final now = DateTime.now();
 
-    // 0. Seed default Life Areas (Part 15) & Modes presets (Part 16)
+    // 0. Seed default Life Areas (Part 15), Modes presets (Part 16), & Routines (Part 18)
     areaRepository.replaceAllAreas(LifeArea.defaults(now: now));
     modeRepository.replaceAllModes(DayBookMode.presets(now: now));
+    routineService.ensureTemplatePackSeeded(now: now);
     final currentWeek = WeekCalendar.weekKeyFor(now, areaRepository.weekStartDay);
     areaRepository.setTarget(AreaTarget(
       id: 'at_seed_health',

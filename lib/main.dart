@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/design/accessible_theme.dart';
 import 'core/design/app_tokens.dart';
 import 'core/design/app_typography.dart';
 import 'core/design/component_gallery.dart';
 import 'data/app_repository.dart';
 import 'data/database/encrypted_drift_state_store.dart';
 import 'data/platform/automation_platform_bridge.dart';
+import 'data/platform/vault_window_security_bridge.dart';
 import 'data/repositories/area_repository_port.dart';
 import 'presentation/screens/tasks_screen.dart';
 import 'presentation/screens/planner_screen.dart';
@@ -60,6 +62,7 @@ class _DayBookAppState extends State<DayBookApp> {
     _repository = AppRepository(
       stateStore: store,
       dndController: const AutomationPlatformBridge(),
+      vaultSecureWindow: const VaultWindowSecurityBridge(),
     )..addListener(_onRepositoryUpdated);
     _repository.loadPersistedData();
   }
@@ -78,49 +81,26 @@ class _DayBookAppState extends State<DayBookApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Part 1 Invariant: Pure OLED Black with Lime Accents
+    final a11y = _repository.accessibilitySettings;
+    // Part 1 Invariant: Pure OLED Black with Lime Accents + Part 25 Accessibility
     return MaterialApp(
       title: 'DayBook',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark, // Pure OLED black theme only
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: AppColors.bg,
-        canvasColor: AppColors.bg,
-        cardColor: AppColors.surface1,
-        colorScheme: const ColorScheme.dark(
-          primary: AppColors.accentLime,
-          onPrimary: AppColors.textOnLime,
-          surface: AppColors.surface1,
-          onSurface: AppColors.textPrimary,
-          outline: AppColors.border,
-          error: AppColors.errorRed,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.bg,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          titleTextStyle: AppTypography.screenTitle,
-          iconTheme: IconThemeData(color: AppColors.textPrimary),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: AppColors.surface1,
-          indicatorColor: AppColors.accentLime.withValues(alpha: 0.15),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return const TextStyle(color: AppColors.accentLime, fontWeight: FontWeight.bold, fontSize: 11);
-            }
-            return const TextStyle(color: AppColors.textSecondary, fontSize: 11);
-          }),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return const IconThemeData(color: AppColors.accentLime);
-            }
-            return const IconThemeData(color: AppColors.textSecondary);
-          }),
-        ),
-      ),
+      theme: AccessibleTheme.buildTheme(a11y),
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+            textScaler: TextScaler.linear(a11y.textScaleFactor),
+            disableAnimations: a11y.reducedMotion,
+          ),
+          child: FocusTraversalGroup(
+            policy: OrderedTraversalPolicy(),
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
       home: DayBookShell(repository: _repository),
     );
   }
@@ -240,11 +220,14 @@ class _DayBookShellState extends State<DayBookShell> {
       PlannerScreen(
         planBlocks: repo.planBlocks,
         taskService: repo.taskService,
+        timeTrackingService: repo.timeTrackingService,
         onBlocksUpdated: repo.updatePlanBlocks,
+        isBangla: repo.isBangla,
       ),
       TasksScreen(
         taskService: repo.taskService,
         areaService: repo.areaService,
+        timeTrackingService: repo.timeTrackingService,
         onDataChanged: repo.notifyDataChanged,
         isBangla: repo.isBangla,
       ),
@@ -338,15 +321,16 @@ class _DayBookShellState extends State<DayBookShell> {
                         const Text('DAYBOOK', style: AppTypography.screenTitle),
                         Row(
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.palette_outlined, color: AppColors.accentLime),
-                              tooltip: 'Component Gallery',
-                              onPressed: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => const ComponentGalleryScreen()),
-                                );
-                              },
-                            ),
+                            if (!repo.accessibilitySettings.simplifiedMode)
+                              IconButton(
+                                icon: const Icon(Icons.palette_outlined, color: AppColors.accentLime),
+                                tooltip: 'Component Gallery',
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(builder: (_) => const ComponentGalleryScreen()),
+                                  );
+                                },
+                              ),
                             IconButton(
                               icon: const Icon(Icons.alarm_outlined, color: AppColors.textPrimary),
                               tooltip: 'Alarms',
@@ -666,7 +650,8 @@ class _DayBookShellState extends State<DayBookShell> {
             }),
           ],
 
-          // Core Feature Modules Quick Hub (Trips, Links, NFC, Heart Rate)
+          // Core Feature Modules Quick Hub (Trips, Links, NFC, Heart Rate) — hidden in Simplified Mode
+          if (!repo.accessibilitySettings.simplifiedMode)
           Container(
             margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

@@ -37,7 +37,7 @@ class FtsSearchHit {
 /// 4. A probe read executes immediately so wrong keys throw at open time.
 /// 5. `PRAGMA foreign_keys = ON` and `PRAGMA secure_delete = ON` are enforced.
 class DayBookDatabase extends GeneratedDatabase {
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 7;
   static const String databaseFileName = 'daybook_encrypted.sqlite';
 
   String? _cipherVersion;
@@ -218,9 +218,56 @@ class DayBookDatabase extends GeneratedDatabase {
           for (final stmt in schemaV1Statements) {
             await customStatement(stmt);
           }
+          for (final stmt in schemaV2MigrationStatements) {
+            await customStatement(stmt);
+          }
+          for (final stmt in schemaV3MigrationStatements) {
+            await customStatement(stmt);
+          }
+          for (final stmt in schemaV4MigrationStatements) {
+            await customStatement(stmt);
+          }
+          for (final stmt in schemaV5MigrationStatements) {
+            await customStatement(stmt);
+          }
+          for (final stmt in schemaV6MigrationStatements) {
+            await customStatement(stmt);
+          }
+          for (final stmt in schemaV7MigrationStatements) {
+            await customStatement(stmt);
+          }
         },
         onUpgrade: (m, from, to) async {
-          // Future encrypted schema migrations (v1 -> v2, ...) execute here.
+          if (from < 2) {
+            for (final stmt in schemaV2MigrationStatements) {
+              await customStatement(stmt);
+            }
+          }
+          if (from < 3) {
+            for (final stmt in schemaV3MigrationStatements) {
+              await customStatement(stmt);
+            }
+          }
+          if (from < 4) {
+            for (final stmt in schemaV4MigrationStatements) {
+              await customStatement(stmt);
+            }
+          }
+          if (from < 5) {
+            for (final stmt in schemaV5MigrationStatements) {
+              await customStatement(stmt);
+            }
+          }
+          if (from < 6) {
+            for (final stmt in schemaV6MigrationStatements) {
+              await customStatement(stmt);
+            }
+          }
+          if (from < 7) {
+            for (final stmt in schemaV7MigrationStatements) {
+              await customStatement(stmt);
+            }
+          }
         },
       );
 
@@ -252,7 +299,249 @@ class DayBookDatabase extends GeneratedDatabase {
     'courses',
     'exams',
     'assignments',
+    'time_entries',
+    'calibration_stats',
+    'reviews',
+    'review_answers',
+    'chapters',
+    'decisions',
+    'decision_reviews',
+    'places',
+    'place_events',
+    'commute_stats',
+    'subscriptions',
+    'packs',
+    'medicine_schedules',
+    'dose_logs',
+    'warranties',
+    'trips',
+    'trip_items',
+    'routines',
+    'routine_steps',
+    'routine_runs',
+    'spaces',
+    'space_members',
+    'space_items',
+    'quests',
+    'quest_members',
   };
+
+  /// Encrypted schema v6 -> v7 migration statements (Part 22: Shared Spaces & Quests).
+  static const List<String> schemaV7MigrationStatements = [
+    '''
+CREATE TABLE IF NOT EXISTS spaces (
+  id TEXT NOT NULL PRIMARY KEY,
+  key_epoch INTEGER NOT NULL DEFAULT 1,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS space_members (
+  id TEXT NOT NULL PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_space_members_space ON space_members(space_id);',
+    '''
+CREATE TABLE IF NOT EXISTS space_items (
+  id TEXT NOT NULL PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  key_epoch INTEGER NOT NULL,
+  is_tombstone INTEGER NOT NULL DEFAULT 0,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_space_items_space ON space_items(space_id);',
+    '''
+CREATE TABLE IF NOT EXISTS quests (
+  id TEXT NOT NULL PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS quest_members (
+  id TEXT NOT NULL PRIMARY KEY,
+  quest_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_quest_members_quest ON quest_members(quest_id);',
+  ];
+
+  /// Encrypted schema v5 -> v6 migration statements (Part 18: Routine Player).
+  static const List<String> schemaV6MigrationStatements = [
+    '''
+CREATE TABLE IF NOT EXISTS routines (
+  id TEXT NOT NULL PRIMARY KEY,
+  template_key TEXT NOT NULL DEFAULT 'custom',
+  current_streak INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS routine_steps (
+  id TEXT NOT NULL PRIMARY KEY,
+  routine_id TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_routine_steps_routine ON routine_steps(routine_id, sort_order);',
+    '''
+CREATE TABLE IF NOT EXISTS routine_runs (
+  id TEXT NOT NULL PRIMARY KEY,
+  routine_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_routine_runs_status ON routine_runs(status);',
+    'CREATE INDEX IF NOT EXISTS idx_routine_runs_started ON routine_runs(started_at);',
+  ];
+
+  /// Encrypted schema v4 -> v5 migration statements (Part 21: Life Admin).
+  /// Note: `vault_items` is intentionally isolated in `daybook_vault.sqlite`.
+  static const List<String> schemaV5MigrationStatements = [
+    '''
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT NOT NULL PRIMARY KEY,
+  next_renewal_ts INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS packs (
+  id TEXT NOT NULL PRIMARY KEY,
+  expiry_ts INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS medicine_schedules (
+  id TEXT NOT NULL PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS dose_logs (
+  id TEXT NOT NULL PRIMARY KEY,
+  schedule_id TEXT NOT NULL,
+  logged_at INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_dose_logs_sched ON dose_logs(schedule_id);',
+    '''
+CREATE TABLE IF NOT EXISTS warranties (
+  id TEXT NOT NULL PRIMARY KEY,
+  warranty_end_ts INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS trips (
+  id TEXT NOT NULL PRIMARY KEY,
+  start_date INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS trip_items (
+  id TEXT NOT NULL PRIMARY KEY,
+  trip_id TEXT NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_trip_items_trip ON trip_items(trip_id);',
+  ];
+
+  /// Encrypted schema v3 -> v4 migration statements (Part 20: Places & Smart Context).
+  static const List<String> schemaV4MigrationStatements = [
+    '''
+CREATE TABLE IF NOT EXISTS places (
+  id TEXT NOT NULL PRIMARY KEY,
+  visit_count INTEGER NOT NULL DEFAULT 0,
+  geofence_enabled INTEGER NOT NULL DEFAULT 1,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS place_events (
+  id TEXT NOT NULL PRIMARY KEY,
+  place_id TEXT NOT NULL,
+  day_key TEXT NOT NULL,
+  ts INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_place_events_day ON place_events(day_key);',
+    'CREATE INDEX IF NOT EXISTS idx_place_events_place ON place_events(place_id);',
+    '''
+CREATE TABLE IF NOT EXISTS commute_stats (
+  route_key TEXT NOT NULL PRIMARY KEY,
+  sample_count INTEGER NOT NULL DEFAULT 0,
+  typical_minutes INTEGER NOT NULL DEFAULT 0,
+  raw_json TEXT NOT NULL
+);''',
+  ];
+
+  /// Encrypted schema v2 -> v3 migration statements (Part 19: Reviews, Chapters, Decisions).
+  static const List<String> schemaV3MigrationStatements = [
+    '''
+CREATE TABLE IF NOT EXISTS reviews (
+  id TEXT NOT NULL PRIMARY KEY,
+  period TEXT NOT NULL,
+  period_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_reviews_period ON reviews(period, period_key);',
+    '''
+CREATE TABLE IF NOT EXISTS review_answers (
+  id TEXT NOT NULL PRIMARY KEY,
+  review_id TEXT NOT NULL,
+  prompt_key TEXT NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_review_answers_review ON review_answers(review_id);',
+    '''
+CREATE TABLE IF NOT EXISTS chapters (
+  id TEXT NOT NULL PRIMARY KEY,
+  start_date INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    '''
+CREATE TABLE IF NOT EXISTS decisions (
+  id TEXT NOT NULL PRIMARY KEY,
+  review_date INTEGER NOT NULL,
+  area_id TEXT,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_decisions_review_date ON decisions(review_date);',
+    '''
+CREATE TABLE IF NOT EXISTS decision_reviews (
+  id TEXT NOT NULL PRIMARY KEY,
+  decision_id TEXT NOT NULL UNIQUE,
+  reviewed_at INTEGER NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+  ];
+
+  /// Encrypted schema v1 -> v2 migration statements (Part 17: Time Tracking & Calibration).
+  static const List<String> schemaV2MigrationStatements = [
+    '''
+CREATE TABLE IF NOT EXISTS time_entries (
+  id TEXT NOT NULL PRIMARY KEY,
+  task_id TEXT,
+  area_id TEXT,
+  start_ts INTEGER NOT NULL,
+  end_ts INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  raw_json TEXT NOT NULL
+);''',
+    'CREATE INDEX IF NOT EXISTS idx_time_entries_task ON time_entries(task_id);',
+    'CREATE INDEX IF NOT EXISTS idx_time_entries_area ON time_entries(area_id);',
+    'CREATE INDEX IF NOT EXISTS idx_time_entries_start ON time_entries(start_ts);',
+    '''
+CREATE TABLE IF NOT EXISTS calibration_stats (
+  bucket_key TEXT NOT NULL PRIMARY KEY,
+  sample_count INTEGER NOT NULL DEFAULT 0,
+  shrunk_factor REAL NOT NULL DEFAULT 1.0,
+  raw_json TEXT NOT NULL
+);''',
+  ];
 
   /// Complete v1 schema DDL for the encrypted Drift database, including FTS5
   /// virtual tables (`unicode61 remove_diacritics 0` to keep Bangla vowel signs)

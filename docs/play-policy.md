@@ -30,7 +30,7 @@ This document tracks every sensitive Android permission/API used or deferred by 
 
 | Permission / API | Deferred To | Reason |
 | --- | --- | --- |
-| `READ_CALENDAR` | Part 26 | `calendar_event_start` trigger and `calendar_keyword` mode source remain enum-reserved and marked `"Coming in Part 26"` |
-| `ACCESS_BACKGROUND_LOCATION` | Part 20 | Requires prominent in-app disclosure, privacy policy update, and Play Console review video before adding |
-| Health Connect read permissions (steps, sleep) | Part 26 | Requires Play Console Health Connect declaration & data safety form |
+| `READ_CALENDAR` | Part 26 *(deferred from manifest)* | ICS import/export works offline without permissions; only add `READ_CALENDAR` if optional live device-calendar sync is shipped with runtime disclosure |
+| `ACCESS_BACKGROUND_LOCATION` | Part 20 *(manifest declaration deferred until Play Console video review)* | **Two-step prominent in-app disclosure implemented in `PlacesScreen` (`Permissions` tab)**; zero continuous location tracking; max 100 OS-managed `GeofencingClient` geofences prioritized by visit count; **NO `FOREGROUND_SERVICE_LOCATION`** (disallowed for geofencing by Play policy). Before adding to `AndroidManifest.xml`, submit Play Console Permissions Declaration Form + demo video + updated Privacy Policy. |
+| Health Connect read-only (`android.permission.health.READ_STEPS`, `android.permission.health.READ_SLEEP`) | Part 26 *(manifest declaration deferred until Play Health Apps declaration)* | Strictly **read-only** (zero `WRITE_*` permissions); prominent in-app rationale gate implemented in `HealthConnectService` & `IntegrationsScreen`. Before adding to `AndroidManifest.xml` & binding native SDK: (1) complete Play Console **Policy > App content > Health apps** declaration, (2) verify **Organization Account** status if categorized as health, (3) publish Privacy Policy explicitly detailing local Health Connect handling, (4) map every declared scope directly to visible UI. |
 | `UsageStats` | Not currently used | Do not add without explicit ADR & Play Console justification |

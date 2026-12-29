@@ -206,6 +206,31 @@ class EncryptedDriftStateStore implements AppStateStorePort {
       'courses': len('courses'),
       'exams': len('exams'),
       'assignments': len('assignments'),
+      'time_entries': len('timeEntries'),
+      'calibration_stats': len('calibrationStats'),
+      'reviews': len('reviews'),
+      'review_answers': len('reviewAnswers'),
+      'chapters': len('chapters'),
+      'decisions': len('decisions'),
+      'decision_reviews': len('decisionReviews'),
+      'places': len('places'),
+      'place_events': len('placeEvents'),
+      'commute_stats': len('commuteStats'),
+      'subscriptions': len('subscriptions'),
+      'packs': len('packs'),
+      'medicine_schedules': len('medicineSchedules'),
+      'dose_logs': len('doseLogs'),
+      'warranties': len('warranties'),
+      'trips': len('trips'),
+      'trip_items': len('tripItems'),
+      'routines': len('routines'),
+      'routine_steps': len('routineSteps'),
+      'routine_runs': len('routineRuns'),
+      'spaces': len('spaces'),
+      'space_members': len('spaceMembers'),
+      'space_items': len('spaceItems'),
+      'quests': len('quests'),
+      'quest_members': len('questMembers'),
     };
   }
 
@@ -324,6 +349,31 @@ class EncryptedDriftStateStore implements AppStateStorePort {
         'courses',
         'exams',
         'assignments',
+        'time_entries',
+        'calibration_stats',
+        'reviews',
+        'review_answers',
+        'chapters',
+        'decisions',
+        'decision_reviews',
+        'places',
+        'place_events',
+        'commute_stats',
+        'subscriptions',
+        'packs',
+        'medicine_schedules',
+        'dose_logs',
+        'warranties',
+        'trips',
+        'trip_items',
+        'routines',
+        'routine_steps',
+        'routine_runs',
+        'spaces',
+        'space_members',
+        'space_items',
+        'quests',
+        'quest_members',
         'settings',
       ]) {
         await db.customStatement('DELETE FROM $table;');
@@ -602,6 +652,282 @@ class EncryptedDriftStateStore implements AppStateStorePort {
         );
       }
 
+      for (final te in listOfMaps('timeEntries')) {
+        await db.customStatement(
+          'INSERT INTO time_entries (id, task_id, area_id, start_ts, end_ts, source, raw_json) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?);',
+          [
+            te['id'].toString(),
+            te['taskId'] as String?,
+            te['areaId'] as String?,
+            parseEpochMs(te['startAt']),
+            parseEpochMs(te['endAt']),
+            te['source']?.toString() ?? 'manual',
+            jsonEncode(te),
+          ],
+        );
+      }
+
+      for (final cs in listOfMaps('calibrationStats')) {
+        await db.customStatement(
+          'INSERT INTO calibration_stats (bucket_key, sample_count, shrunk_factor, raw_json) '
+          'VALUES (?, ?, ?, ?);',
+          [
+            cs['bucketKey'].toString(),
+            (cs['sampleCount'] as num?)?.toInt() ?? 0,
+            (cs['shrunkFactor'] as num?)?.toDouble() ?? 1.0,
+            jsonEncode(cs),
+          ],
+        );
+      }
+
+      for (final r in listOfMaps('reviews')) {
+        await db.customStatement(
+          'INSERT INTO reviews (id, period, period_key, created_at, raw_json) '
+          'VALUES (?, ?, ?, ?, ?);',
+          [
+            r['id'].toString(),
+            r['period']?.toString() ?? 'weekly',
+            r['periodKey']?.toString() ?? '',
+            parseEpochMs(r['createdAt']),
+            jsonEncode(r),
+          ],
+        );
+      }
+
+      for (final ra in listOfMaps('reviewAnswers')) {
+        await db.customStatement(
+          'INSERT INTO review_answers (id, review_id, prompt_key, raw_json) '
+          'VALUES (?, ?, ?, ?);',
+          [
+            ra['id'].toString(),
+            ra['reviewId']?.toString() ?? '',
+            ra['promptKey']?.toString() ?? '',
+            jsonEncode(ra),
+          ],
+        );
+      }
+
+      for (final ch in listOfMaps('chapters')) {
+        await db.customStatement(
+          'INSERT INTO chapters (id, start_date, raw_json) VALUES (?, ?, ?);',
+          [ch['id'].toString(), parseEpochMs(ch['startDate']), jsonEncode(ch)],
+        );
+      }
+
+      for (final d in listOfMaps('decisions')) {
+        await db.customStatement(
+          'INSERT INTO decisions (id, review_date, area_id, raw_json) VALUES (?, ?, ?, ?);',
+          [
+            d['id'].toString(),
+            parseEpochMs(d['reviewDate']),
+            d['areaId'] as String?,
+            jsonEncode(d),
+          ],
+        );
+      }
+
+      for (final dr in listOfMaps('decisionReviews')) {
+        await db.customStatement(
+          'INSERT INTO decision_reviews (id, decision_id, reviewed_at, raw_json) '
+          'VALUES (?, ?, ?, ?);',
+          [
+            dr['id'].toString(),
+            dr['decisionId']?.toString() ?? '',
+            parseEpochMs(dr['reviewedAt']),
+            jsonEncode(dr),
+          ],
+        );
+      }
+
+      for (final pl in listOfMaps('places')) {
+        await db.customStatement(
+          'INSERT INTO places (id, visit_count, geofence_enabled, raw_json) '
+          'VALUES (?, ?, ?, ?);',
+          [
+            pl['id'].toString(),
+            (pl['visitCount'] as num?)?.toInt() ?? 0,
+            pl['geofenceEnabled'] == false ? 0 : 1,
+            jsonEncode(pl),
+          ],
+        );
+      }
+
+      for (final pe in listOfMaps('placeEvents')) {
+        await db.customStatement(
+          'INSERT INTO place_events (id, place_id, day_key, ts, raw_json) '
+          'VALUES (?, ?, ?, ?, ?);',
+          [
+            pe['id'].toString(),
+            pe['placeId']?.toString() ?? '',
+            pe['dayKey']?.toString() ?? '',
+            parseEpochMs(pe['ts']),
+            jsonEncode(pe),
+          ],
+        );
+      }
+
+      for (final cs in listOfMaps('commuteStats')) {
+        await db.customStatement(
+          'INSERT INTO commute_stats (route_key, sample_count, typical_minutes, raw_json) '
+          'VALUES (?, ?, ?, ?);',
+          [
+            cs['routeKey'].toString(),
+            (cs['sampleCount'] as num?)?.toInt() ?? 0,
+            (cs['typicalMinutes'] as num?)?.toInt() ?? 0,
+            jsonEncode(cs),
+          ],
+        );
+      }
+
+      for (final s in listOfMaps('subscriptions')) {
+        await db.customStatement(
+          'INSERT INTO subscriptions (id, next_renewal_ts, raw_json) VALUES (?, ?, ?);',
+          [s['id'].toString(), parseEpochMs(s['nextRenewalDate']), jsonEncode(s)],
+        );
+      }
+
+      for (final pk in listOfMaps('packs')) {
+        await db.customStatement(
+          'INSERT INTO packs (id, expiry_ts, raw_json) VALUES (?, ?, ?);',
+          [pk['id'].toString(), parseEpochMs(pk['expiryDate']), jsonEncode(pk)],
+        );
+      }
+
+      for (final ms in listOfMaps('medicineSchedules')) {
+        await db.customStatement(
+          'INSERT INTO medicine_schedules (id, enabled, raw_json) VALUES (?, ?, ?);',
+          [ms['id'].toString(), ms['enabled'] == false ? 0 : 1, jsonEncode(ms)],
+        );
+      }
+
+      for (final dl in listOfMaps('doseLogs')) {
+        await db.customStatement(
+          'INSERT INTO dose_logs (id, schedule_id, logged_at, raw_json) VALUES (?, ?, ?, ?);',
+          [
+            dl['id'].toString(),
+            dl['scheduleId']?.toString() ?? '',
+            parseEpochMs(dl['loggedAt']),
+            jsonEncode(dl),
+          ],
+        );
+      }
+
+      for (final w in listOfMaps('warranties')) {
+        await db.customStatement(
+          'INSERT INTO warranties (id, warranty_end_ts, raw_json) VALUES (?, ?, ?);',
+          [w['id'].toString(), parseEpochMs(w['warrantyEndDate']), jsonEncode(w)],
+        );
+      }
+
+      for (final tr in listOfMaps('trips')) {
+        await db.customStatement(
+          'INSERT INTO trips (id, start_date, raw_json) VALUES (?, ?, ?);',
+          [tr['id'].toString(), parseEpochMs(tr['startDate']), jsonEncode(tr)],
+        );
+      }
+
+      for (final ti in listOfMaps('tripItems')) {
+        await db.customStatement(
+          'INSERT INTO trip_items (id, trip_id, raw_json) VALUES (?, ?, ?);',
+          [ti['id'].toString(), ti['tripId']?.toString() ?? '', jsonEncode(ti)],
+        );
+      }
+
+      for (final rt in listOfMaps('routines')) {
+        await db.customStatement(
+          'INSERT INTO routines (id, template_key, current_streak, updated_at, raw_json) '
+          'VALUES (?, ?, ?, ?, ?);',
+          [
+            rt['id'].toString(),
+            rt['templateKey']?.toString() ?? 'custom',
+            (rt['currentStreak'] as num?)?.toInt() ?? 0,
+            parseEpochMs(rt['updatedAt']),
+            jsonEncode(rt),
+          ],
+        );
+      }
+
+      for (final rs in listOfMaps('routineSteps')) {
+        await db.customStatement(
+          'INSERT INTO routine_steps (id, routine_id, sort_order, raw_json) '
+          'VALUES (?, ?, ?, ?);',
+          [
+            rs['id'].toString(),
+            rs['routineId']?.toString() ?? '',
+            (rs['sortOrder'] as num?)?.toInt() ?? 0,
+            jsonEncode(rs),
+          ],
+        );
+      }
+
+      for (final rr in listOfMaps('routineRuns')) {
+        await db.customStatement(
+          'INSERT INTO routine_runs (id, routine_id, status, started_at, raw_json) '
+          'VALUES (?, ?, ?, ?, ?);',
+          [
+            rr['id'].toString(),
+            rr['routineId']?.toString() ?? '',
+            rr['status']?.toString() ?? 'paused',
+            parseEpochMs(rr['startedAt']),
+            jsonEncode(rr),
+          ],
+        );
+      }
+
+      for (final sp in listOfMaps('spaces')) {
+        await db.customStatement(
+          'INSERT INTO spaces (id, key_epoch, raw_json) VALUES (?, ?, ?);',
+          [sp['id'].toString(), (sp['keyEpoch'] as num?)?.toInt() ?? 1, jsonEncode(sp)],
+        );
+      }
+      for (final sm in listOfMaps('spaceMembers')) {
+        await db.customStatement(
+          'INSERT INTO space_members (id, space_id, user_id, role, raw_json) VALUES (?, ?, ?, ?, ?);',
+          [
+            sm['id'].toString(),
+            sm['spaceId']?.toString() ?? '',
+            sm['userId']?.toString() ?? '',
+            sm['role']?.toString() ?? 'viewer',
+            jsonEncode(sm),
+          ],
+        );
+      }
+      for (final si in listOfMaps('spaceItems')) {
+        await db.customStatement(
+          'INSERT INTO space_items (id, space_id, key_epoch, is_tombstone, raw_json) VALUES (?, ?, ?, ?, ?);',
+          [
+            si['id'].toString(),
+            si['spaceId']?.toString() ?? '',
+            (si['keyEpoch'] as num?)?.toInt() ?? 1,
+            si['isTombstone'] == true ? 1 : 0,
+            jsonEncode(si),
+          ],
+        );
+      }
+      for (final q in listOfMaps('quests')) {
+        await db.customStatement(
+          'INSERT INTO quests (id, space_id, kind, raw_json) VALUES (?, ?, ?, ?);',
+          [
+            q['id'].toString(),
+            q['spaceId']?.toString() ?? '',
+            q['kind']?.toString() ?? 'wake_7d',
+            jsonEncode(q),
+          ],
+        );
+      }
+      for (final qm in listOfMaps('questMembers')) {
+        await db.customStatement(
+          'INSERT INTO quest_members (id, quest_id, user_id, raw_json) VALUES (?, ?, ?, ?);',
+          [
+            qm['id'].toString(),
+            qm['questId']?.toString() ?? '',
+            qm['userId']?.toString() ?? '',
+            jsonEncode(qm),
+          ],
+        );
+      }
+
       if (markSaved) {
         await db.setMeta(metaLastSavedKey, DateTime.now().toIso8601String());
       }
@@ -658,6 +984,31 @@ class EncryptedDriftStateStore implements AppStateStorePort {
       'courses': await readJsonList('courses'),
       'exams': await readJsonList('exams'),
       'assignments': await readJsonList('assignments'),
+      'timeEntries': await readJsonList('time_entries', orderBy: 'start_ts DESC'),
+      'calibrationStats': await readJsonList('calibration_stats'),
+      'reviews': await readJsonList('reviews', orderBy: 'created_at DESC'),
+      'reviewAnswers': await readJsonList('review_answers'),
+      'chapters': await readJsonList('chapters', orderBy: 'start_date DESC'),
+      'decisions': await readJsonList('decisions', orderBy: 'review_date ASC'),
+      'decisionReviews': await readJsonList('decision_reviews', orderBy: 'reviewed_at DESC'),
+      'places': await readJsonList('places', orderBy: 'visit_count DESC'),
+      'placeEvents': await readJsonList('place_events', orderBy: 'ts DESC'),
+      'commuteStats': await readJsonList('commute_stats', orderBy: 'sample_count DESC'),
+      'subscriptions': await readJsonList('subscriptions', orderBy: 'next_renewal_ts ASC'),
+      'packs': await readJsonList('packs', orderBy: 'expiry_ts ASC'),
+      'medicineSchedules': await readJsonList('medicine_schedules'),
+      'doseLogs': await readJsonList('dose_logs', orderBy: 'logged_at DESC'),
+      'warranties': await readJsonList('warranties', orderBy: 'warranty_end_ts ASC'),
+      'trips': await readJsonList('trips', orderBy: 'start_date ASC'),
+      'tripItems': await readJsonList('trip_items'),
+      'routines': await readJsonList('routines', orderBy: 'updated_at ASC'),
+      'routineSteps': await readJsonList('routine_steps', orderBy: 'sort_order ASC'),
+      'routineRuns': await readJsonList('routine_runs', orderBy: 'started_at DESC'),
+      'spaces': await readJsonList('spaces'),
+      'spaceMembers': await readJsonList('space_members'),
+      'spaceItems': await readJsonList('space_items'),
+      'quests': await readJsonList('quests'),
+      'questMembers': await readJsonList('quest_members'),
     };
   }
 }

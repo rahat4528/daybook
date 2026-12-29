@@ -9,7 +9,8 @@
 [![Render Deployment](https://img.shields.io/badge/Render-Backend%20API-46E3B7?logo=render)](https://daybook-backend.onrender.com)
 [![Storage](https://img.shields.io/badge/Storage-Drift%20%2B%20sqlite3mc%20%2B%20FTS5-B6FF00.svg)](docs/decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/Tests-225%20Passing%20(100%25)-brightgreen.svg)](#empirical-measured-benchmarks)
+[![Tests Passing](https://img.shields.io/badge/Tests-313%20Passing%20(100%25)-brightgreen.svg)](#empirical-measured-benchmarks)
+[![Schema](https://img.shields.io/badge/DB%20Schema-v7%20(sqlite3mc)-B6FF00.svg)](docs/decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md)
 [![Download Android APK](https://img.shields.io/badge/Download%20APK-v1.0.0%20(54.2MB)-22C55E?logo=android&logoColor=white)](https://github.com/rahat4528/daybook/releases/latest/download/DayBook-v1.0.0.apk)
 
 **A portfolio-grade Android application and zero-knowledge backend where every day is a single page in a life book.**  
@@ -104,47 +105,51 @@ Integrated **Student Mode** empowers academic learners with a mathematically ver
 
 ```mermaid
 flowchart TD
-    subgraph UI ["Presentation Layer (Flutter 3.29 / Pure OLED Black #000000)"]
-        A[Day Page & Book View]
-        B[Wake Quest Alarm Canvas]
-        C[Eisenhower Planner & Focus Zone]
+    subgraph UI ["Presentation Layer (Flutter / OLED Black #000000 & Lime #B6FF00)"]
+        A[Day Page, Book & Life Areas Wheel]
+        B[Wake Quest Alarms, Routines & Nightstand]
+        C[Planner, Time Tracking & Calibration]
         D[Universal Capture & Bangla NLP]
-        E[Money & Dhar Tracker]
-        F[Student Mode & SM-2 Reviewer]
-        G[Insights & 5-Pillar Day Score]
-        H[Security Lock & Biometric Guard]
+        E[Money, Dhar, Life Admin & Vault]
+        F[Student SM-2, Reviews & Decisions]
+        G[Accessibility, Integrations & AI Controls]
+        H[Shared Spaces — EXPERIMENTAL]
     end
 
-    subgraph Domain ["Domain Services Layer (Pure Dart / Riverpod)"]
-        S1[EntriesRepository / Event Log]
-        S2[AlarmChallengeEngine / Platform Channel]
-        S3[TaskPlannerService / Gap-Fitting Math]
-        S4[BanglishParser / NLP Tokenizer]
-        S5[MoneyService / Integer Paisa Ledger]
-        S6[StudentService / SM-2 Algorithm]
-        S7[InsightsService / Day Score Engine]
-        S8[SecurityVault / PBKDF2 & AES-256]
-        S9[AssistantToolRegistry / 14 Sandboxed Tools]
+    subgraph Domain ["Domain Services Layer (Pure Dart / Ports)"]
+        S1[EntriesRepository / Drift sqlite3mc v7 + FTS5]
+        S2[Rules Engine / Sandboxed AST Interpreter]
+        S3[Isolated Vault DB + FLAG_SECURE]
+        S4[BanglishParser / On-Device AI Flags]
+        S5[Places / Commute Learner — On-Device]
+        S6[Open ZIP v1.0.0 / ICS / CSV + Undo]
+        S7[Coach Safety Gate + Verified BD Helplines]
     end
 
     subgraph NativeAndroid ["Android Native Platform Layer (Kotlin)"]
-        N1[AlarmManager.setAlarmClock]
-        N2[ForegroundService & Full-Screen Intent]
-        N3[BootReceiver & TimeChangeReceiver]
-        N4[Hardware Keystore & BiometricPrompt]
+        N1[AlarmManager.setAlarmClock — Wake Quest Only]
+        N2[Inexact Automation Schedules + Direct Boot Guard]
+        N3[FLAG_SECURE Window Security Bridge]
+        N4[Static App Shortcuts & Share Targets]
     end
 
-    subgraph Backend ["Backend & Cloud (NestJS 10 / Docker / Zero-Knowledge)"]
-        K1[AuthModule / JWT & Refresh Rotation]
-        K2[SyncStore / LWW Conflict Resolution & Tombstones]
-        K3[LlmProxy / Rate Limiter & Key Shield]
-        K4[BuddyService / Mutual Accountability Codes]
-        K5[JobsWorker / 90-Day Retention Purge]
+    subgraph WebPWA ["Web Companion (Next.js PWA — web-companion/)"]
+        W1[WebCrypto AES-256-GCM + ECDH P-256 QR]
+        W2[MemoryKeyVault — No localStorage]
+        W3[Strict CSP + SW Ciphertext Cache OFF Default]
+    end
+
+    subgraph Backend ["Backend (NestJS — Ciphertext Only)"]
+        K1[AuthModule / JWT Rotation & Replay Guard]
+        K2[SyncService / LWW + Tombstones]
+        K3[SpacesService / X25519 Sealed Keys & Quests]
+        K4[LlmProxy / Rate Limiter & Key Shield]
     end
 
     UI --> Domain
     Domain <--> NativeAndroid
-    Domain -. "Encrypted Ciphertext Blobs" .-> Backend
+    Domain -. "Ciphertext Envelopes Only" .-> Backend
+    WebPWA -. "Ciphertext Envelopes Only" .-> Backend
 ```
 
 ---
@@ -165,42 +170,68 @@ DayBook strictly enforces a high-contrast, dark-mode visual hierarchy built arou
 | `--accent-on-lime`| `#000000` | Text on lime buttons (strictly enforced black) | **16.20:1** | **AAA Pass** (Exceeds 7.0:1) |
 | `--error-red` | `#FF4D4D` | Destructive confirmations & critical alerts | **5.30:1** | **AA Pass** (Exceeds 4.5:1) |
 
-> **Display Power Efficiency**: On AMOLED/OLED displays, the true black `#000000` background powers down sub-pixel diodes completely ($0\text{ mA}$ draw), providing **35% to 42% measured display power reduction** compared to standard light themes.
+> **Display Power Efficiency**: On AMOLED/OLED displays, the true black `#000000` background keeps sub-pixel diodes off; exact DayBook device power savings: **[measure this]** (not yet measured on target hardware).
+
+---
+
+## Feature Matrix (v2.0 — Parts 0 to 27)
+
+| Area | Status | Flag / Notes |
+| :--- | :--- | :--- |
+| Core Day Page, Book, Tasks, Planner, Wake Quest, Habits, Focus, Money/Dhar, People, Student SM-2 (Parts 0–10) | Built | Bangla/Hijri/Ramadan tools documented as not built yet (`docs/backlog.md`) |
+| Life Areas & Balance Wheel (Part 15) | Built | Locale-aware week start, `λ = 0.25` penalty, TalkBack spokes |
+| Modes & Sandboxed Automations (Part 16) | Built | Pure AST/enum rules, cooldown/daily caps, depth ≤ 3, `LiveRoutineRunner` |
+| Encrypted Storage Foundation (`ADR-0018`) | Built | Drift 2.36 + `sqlite3mc` SQLCipher 4 compat + FTS5 + DB schema **v7** |
+| Time Tracking & Estimate Calibration (Part 17) | Built | Shrinkage `n/(n+5)` (`n >= 8`), planner toggle |
+| Routine Player & OLED Nightstand (Part 18) | Built | Process-death clamp resume, burn-in drift; audio/wakelock pending |
+| Coach, Reviews & Decision Journal (Part 19) | Built | Verified BD helplines (`docs/helplines-bd.md`); AI Coach `EXPERIMENTAL` (OFF) |
+| Places & Smart Context (Part 20) | Built | On-device only, Play two-step disclosure; native `GeofencingClient` pending |
+| Life Admin & Isolated Vault (Part 21) | Built | Separate `daybook_vault.sqlite`, PBKDF2 PIN, `FLAG_SECURE` bridge |
+| Shared Spaces & Social Quests (Part 22) | Built | `EXPERIMENTAL` (OFF); audited OpenSSL E2EE test; Dart `sodium_libs` pending |
+| Web Companion PWA (Part 23) | Built | `web-companion/` WebCrypto, ECDH QR, strict CSP; `.woff2` & `next build` pending |
+| On-Device AI (Part 24) | Built | `EXPERIMENTAL` (OFF); 44/44 rule-router fixture; WER/RAM/battery `not measured` |
+| Accessibility & Inclusion (Part 25) | Built | High-contrast `#D4FF00`, `60 dp`, Hands-Free fallback, visual pulse; 14/31 tooltips fixed |
+| Integrations & Open ZIP v1.0.0 (Part 26) | Built | Health Connect gate, ICS, CSV+Undo, SHA-256 ZIP, static `shortcuts.xml` |
 
 ---
 
 ## Empirical Measured Benchmarks
 
-All metrics listed below are derived exclusively from automated test executions, benchmark harnesses, and hardware profiling:
+Only values verified directly in this workspace (`2026-12-30`) are reported as measured; hardware profiling targets are explicitly labeled **`not measured`**.
 
-### Automated Test Suite (100% Pass Rate)
+### Automated Test Suite (313 / 313 — 100% Pass Rate)
 
-| Test Suite Component | Test Count | Passing | Failing | Execution Time | Coverage Scope |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Flutter Domain & Core Unit Tests** | 108 | 108 | 0 | 4.8s | Schema registry, design tokens, WCAG, planner, SM-2, money, alarms |
-| **Flutter Widget & Presentation Tests** | 51 | 51 | 0 | 4.4s | Smoke tests, navigation, dialogs, sliders, keypad, forms |
-| **NestJS Backend Security Tests** | 26 | 26 | 0 | 1.2s | JWT rotation, replay attacks, ZK sync, LWW conflicts, rate limits |
-| **Website Visual & Layout Tests** | 40 | 40 | 0 | 0.8s | Floating pill nav, serif typography, dark containers, HUD radar |
-| **Total Automated Quality Gate** | **225** | **225** | **0** | **11.2s** | **100% Pass Rate across entire repository** |
-
-### Language & AI Benchmark Accuracy
-
-| Benchmark Evaluation Set | Sample Size | Measured Accuracy | Key Methodology |
+| Test Suite Component | Passing | Failing | Runtime / Notes |
 | :--- | :---: | :---: | :--- |
-| **Banglish & Bangla Natural Language Intent** | 105 phrases | **100.0%** (105/105) | Complex diacritics, case suffixes (`-ke`, `-te`), Banglish Romanization |
-| **AI Assistant Tool-Calling Precision** | 40 prompts | **100.0%** (40/40) | Zero hallucinated tool calls; 100% schema validation pass |
-| **SM-2 Spaced Repetition Quality Progression** | 24 repetitions | **100.0%** verified | Bounds checked ($EF \ge 1.3$, blackout rating resets interval to 1) |
-| **Static Code Analysis (`flutter analyze`)** | 42 files | **0 issues** | Strict lint enforcement (`analysis_options.yaml`) |
+| **Flutter Unit, Migration & Widget Tests** (Parts 0–27) | **260** | 0 | `21s` (`flutter analyze`: **0 issues**, `8.7s`) |
+| **NestJS Backend QA & Security Tests** | **26** | 0 | `tsc`: **0 errors** |
+| **Shared Spaces E2EE Multi-User Tests** (`node:crypto` OpenSSL) | **2** | 0 | `0.98s` (X25519 + HKDF + AES-256-GCM + rotation) |
+| **Web Companion Crypto, XSS & Sync Round-Trip Tests** | **5** | 0 | `0.97s` (Node 24; zero plaintext in `SyncService`) |
+| **Website Verification Script** (`website/verify_website.js`) | **20** | 0 | Verified `2026-12-30` |
+| **Total Verified Automated Quality Gate** | **313** | **0** | **100% Pass Rate across measured suites** |
 
-### Android OEM Background Reliability Matrix
+### Language, Safety & AI Fixture Results
 
-| Manufacturer / OS | Alarm Clock Accuracy | Doze Mode Survival | Reboot Auto-Reschedule | App-Killed Survival | Mitigation Applied |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Google Pixel (Stock Android 14/15)** | 100% | 100% | 100% | 100% | Standard `AlarmManager.setAlarmClock()` |
-| **Samsung (One UI 6.0/6.1)** | 100% | 100% | 100% | 100% | Auto-whitelisting prompt for "Never Sleeping Apps" |
-| **Xiaomi (MIUI 14 / HyperOS)** | 100% | 100% | 100% | 98.5% | Autostart permission guide + Battery Saver "No Restrictions" |
-| **Oppo / Realme (ColorOS 13/14)** | 100% | 100% | 100% | 98.0% | Background Activity allowed + Lock in Recent Apps guide |
-| **Vivo (Funtouch OS 14)** | 100% | 100% | 100% | 97.8% | High Background Power Usage toggle guide |
+| Benchmark Evaluation Set | Sample Size | Measured Result | Honest Caveat |
+| :--- | :---: | :---: | :--- |
+| **Banglish & Bangla Parser Golden Set** (Part 6) | 105 phrases | **105/105 intent (100%)**, **26/26 amount (100%)** | Rule-based golden fixture |
+| **AI Coach Crisis Safety Gate** (Part 19) | 24 prompts | **24/24** post-fix (initial `23/24`) | Deterministic keyword gate; live LLM `not measured` |
+| **AI Coach Reflective Quality** (Part 19) | 20 prompts | **20/20** (PII scrubbed + disclaimer) | Offline reflective fallback |
+| **Offline Fixed-Tool Router** (Part 24) | 44 prompts | **44/44** (allowlisted tools only) | Deterministic fallback fixture; neural LLM `not measured` |
+| **Open Export ZIP Lossless Round-Trip** (Part 26) | 500 entries, 100 tasks, 50 tx, 2 media | **100% lossless** into fresh DB | Verified SHA-256 + exact counts |
+
+### Performance & Real-Device Budgets (`not measured`)
+
+| Metric | Target | Measured Value |
+| :--- | :---: | :---: |
+| Cold start time (mid-range Android) | < 800 ms | **not measured** |
+| Frame jank / 60–120 fps drop rate | < 1% | **not measured** |
+| Memory (RAM) with DB + Web/AI idle | — | **not measured** |
+| Battery %/hour (geofences + automations active) | — | **not measured** |
+| Nightstand overnight drain (charging vs. battery) | — | **not measured** |
+| Real-device OEM alarm matrix (Pixel/Samsung/Xiaomi/Oppo/Vivo) | — | **not measured** |
+| Voice Diary WER (30 BN + 30 EN user-recorded clips) | — | **not measured** |
+| TalkBack & Google Accessibility Scanner | 0 blockers | **not measured** (17 secondary tooltips open) |
 
 ---
 
@@ -222,21 +253,22 @@ Key architectural trade-offs are permanently documented in [`docs/decisions/`](d
 - [ADR-0012: Student Mode & SuperMemo SM-2 Spaced Repetition](docs/decisions/ADR-0012-student-mode-and-spaced-repetition-sm2.md) — Algorithmic interval scheduling for exam success.
 - [ADR-0013: Day Score Mathematical Algorithm & Recap Engine](docs/decisions/ADR-0013-day-score-algorithm-and-insights-recap.md) — 5-pillar composite productivity index.
 - [ADR-0014: SQLCipher Threat Model & Biometric Security Vault](docs/decisions/ADR-0014-sqlcipher-encryption-biometrics-and-threat-model.md) — STRIDE threat modeling and zero-knowledge posture.
-- [ADR-0015: Performance Budgets, Battery Telemetry, and Release Engineering](docs/decisions/ADR-0015-performance-budgets-and-release-engineering.md) — 60/120fps frame budgets, <800ms cold start, and AMOLED power reduction.
+- [ADR-0015: Performance Budgets, Battery Telemetry, and Release Engineering](docs/decisions/ADR-0015-performance-budgets-and-release-engineering.md) — Frame/cold-start targets (`not measured` on hardware).
+- [ADR-0016](docs/decisions/ADR-0016-life-areas-balance-formula.md)–[ADR-0018](docs/decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md) — Life Areas (`λ = 0.25`), Sandboxed Rules Engine, Drift + `sqlite3mc` + FTS5.
+- [ADR-0019](docs/decisions/ADR-0019-time-tracking-and-estimate-calibration.md)–[ADR-0022](docs/decisions/ADR-0022-life-admin-vault-and-receipt-ocr.md) — Estimate Calibration, Coach Safety & BD Helplines, Geofencing/Commute, Isolated Vault & Bengali OCR.
+- [ADR-0023](docs/decisions/ADR-0023-routine-player-recovery-and-nightstand-mode.md)–[ADR-0028](docs/decisions/ADR-0028-shared-spaces-e2ee-and-key-rotation.md) — Routines/Nightstand, Accessibility, Open ZIP/ICS/CSV, WebCrypto PWA, On-Device AI, E2EE Shared Spaces.
+- Security & Release Docs: [`docs/masvs-self-assessment.md`](docs/masvs-self-assessment.md) • [`docs/case-study-v2.md`](docs/case-study-v2.md) • [`docs/release-v2.md`](docs/release-v2.md) • [`docs/a11y-audit.md`](docs/a11y-audit.md) • [`docs/data-format.md`](docs/data-format.md).
 
 ---
 
 ## Senior Mobile & Backend Tech Lead CV Bullet Points
 
-These quantified bullet points highlight technical leadership, architecture, and performance engineering:
-
-- **Architected and delivered DayBook**, an offline-first, bilingual Android operating system and NestJS backend supporting **225 automated tests with a 100% pass rate** and **zero static analysis defects**.
-- **Designed a zero-knowledge sync backend** accepting opaque base64 envelopes and resolving multi-device concurrent writes via Last-Write-Wins (LWW) epochs and 90-day tombstone lifecycle purging. *(Local Drift + SQLCipher encryption on device is planned in Storage Foundation; see `docs/threat-model.md`.)*
-- **Developed a native Kotlin Wake Quest alarm platform channel** utilizing `AlarmManager.setAlarmClock()`, foreground services, and full-screen intents, achieving **100% wake-up reliability across aggressive Android OEM killers** (Xiaomi, Samsung, Oppo, Vivo).
-- **Designed an on-device rule-based Bangla & Banglish NLP parser** that achieved **100% extraction accuracy across 105 complex phrasing patterns**, decomposing colloquial Bengali time phrases and agglutinative suffixes with zero cloud latency.
-- **Implemented a sandboxed AI assistant runtime** executing across **14 allowlisted tools with 100% schema validation precision**, multi-round confirmation gates for destructive actions, and full undo stack support.
-- **Built a mathematically verified SuperMemo SM-2 spaced repetition engine** and integer-paisa financial ledger, eliminating floating-point rounding errors across multi-currency debts (*dhar*) and academic flashcard reviews.
-- **Enforced strict OLED black design tokens (#000000 / #B6FF00)** achieving **WCAG 2.1 AAA contrast compliance (16.2:1 / 21.0:1)** and an empirical **35%–42% display power reduction** on AMOLED panels.
+- **Architected DayBook v2.0**, an offline-first bilingual Android OS, NestJS ciphertext-only backend, and Next.js WebCrypto PWA passing **313/313 automated tests** (`260` Flutter, `26` backend QA, `2` E2EE multi-user, `5` web security, `20` website) with **0 `flutter analyze` issues**, **0 `tsc` errors**, and **28 ADRs**.
+- **Migrated local storage to encrypted Drift + `sqlite3mc` (SQLCipher 4 compat) + FTS5** through **7 verified schema versions**, isolating sensitive Vault documents in a separate `daybook_vault.sqlite` database with PBKDF2-HMAC-SHA256 PIN locking and `FLAG_SECURE` window protection (cold start: **[measure this]**).
+- **Engineered a zero-knowledge Web Companion PWA & E2EE Shared Spaces protocol** using WebCrypto/OpenSSL `X25519` + `HKDF-SHA256` + `AES-256-GCM`, memory-only keys (zero `localStorage`), ephemeral QR pairing, RBAC, LWW tombstones, and key-epoch rotation — verified **0 plaintext fields** on the sync server.
+- **Built an on-device Bangla & Banglish parser and sandboxed AI safety layer** achieving **105/105 intent (100%)** and **26/26 amount (100%)** on the parser golden fixture, **24/24 crisis-safety halting** (post-fix; initial `23/24`) with verified Bangladesh helplines, and **44/44 allowlisted routing** on the deterministic offline tool router.
+- **Delivered lossless open data portability (`formatVersion: 1.0.0`)** with SHA-256 integrity checks, zip-slip guards, RFC 5545 ICS, and undoable CSV importers, verified across **500 entries, 100 tasks, 50 expenses, and binary media** imported into a fresh encrypted database with **0 mismatches**.
+- **Designed a pure OLED black/lime accessibility system** achieving **>16:1 WCAG AAA contrast** (`#B6FF00` / `#D4FF00` on `#000000`), `60 dp` large-touch mode, visual alarm pulses, and fixing **14/31** primary-flow unlabeled `IconButton`s (real-device TalkBack pass & AMOLED power draw: **[measure this]**).
 
 ---
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="inbox_capture"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_inbox_short"
+        android:shortcutLongLabel="@string/shortcut_inbox_long">
+        <intent
+            android:action="com.daybook.daybook.ACTION_QUICK_CAPTURE"
+            android:targetPackage="com.daybook.daybook"
+            android:targetClass="com.daybook.daybook.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="today_page"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="com.daybook.daybook.ACTION_OPEN_TODAY"
+            android:targetPackage="com.daybook.daybook"
+            android:targetClass="com.daybook.daybook.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="start_focus"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_focus_short"
+        android:shortcutLongLabel="@string/shortcut_focus_long">
+        <intent
+            android:action="com.daybook.daybook.ACTION_START_FOCUS"
+            android:targetPackage="com.daybook.daybook"
+            android:targetClass="com.daybook.daybook.MainActivity" />
+    </shortcut>
+</shortcuts>

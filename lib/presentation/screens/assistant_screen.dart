@@ -571,6 +571,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
+                    tooltip: widget.isBangla ? 'বার্তা পাঠান' : 'Send message',
                     icon: const Icon(Icons.send, color: AppColors.bg, size: 20),
                     onPressed: _handleSendMessage,
                   ),

@@ -4,6 +4,7 @@ import '../../core/enums/task_priority.dart';
 import '../../core/enums/core_enums.dart';
 
 class TaskService {
+  static int _idCounter = 0;
   List<TaskItem> _tasks = [];
 
   List<TaskItem> get tasks => List.unmodifiable(_tasks);
@@ -75,7 +76,7 @@ class TaskService {
     String? areaId,
   }) {
     final newTask = TaskItem(
-      id: 'task_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'task_${DateTime.now().microsecondsSinceEpoch}_${++_idCounter}',
       title: title,
       notes: notes,
       category: category,
@@ -91,6 +92,14 @@ class TaskService {
     );
     _tasks.add(newTask);
     return newTask;
+  }
+
+  /// Replaces an existing task matching `updated.id`.
+  bool updateTask(TaskItem updated) {
+    final index = _tasks.indexWhere((t) => t.id == updated.id);
+    if (index == -1) return false;
+    _tasks[index] = updated;
+    return true;
   }
 
   /// Updates the life area assignment of a task.
@@ -212,7 +221,7 @@ class TaskService {
     }
 
     final nextTask = TaskItem(
-      id: 'task_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'task_${DateTime.now().microsecondsSinceEpoch}_${++_idCounter}',
       title: template.title,
       notes: template.notes,
       category: template.category,

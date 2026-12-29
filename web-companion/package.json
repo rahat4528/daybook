@@ -1,0 +1,23 @@
+{
+  "name": "daybook-web-companion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-knowledge DayBook Web Companion PWA with client-side WebCrypto decryption",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "test": "node --experimental-strip-types --test tests/web-companion.test.mjs"
+  },
+  "dependencies": {
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.7.0"
+  }
+}

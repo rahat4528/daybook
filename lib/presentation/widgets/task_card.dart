@@ -69,6 +69,9 @@ class _TaskCardState extends State<TaskCard> {
               children: [
                 // Completion Checkbox (or Lock if blocked)
                 IconButton(
+                  tooltip: task.isBlocked && !task.isCompleted
+                      ? 'Task blocked by prerequisite'
+                      : (task.isCompleted ? 'Mark task incomplete' : 'Mark task complete'),
                   icon: Icon(
                     task.isBlocked && !task.isCompleted
                         ? Icons.lock_outline
@@ -231,6 +234,7 @@ class _TaskCardState extends State<TaskCard> {
                 // Subtasks Expander Toggle
                 if (task.subtasks.isNotEmpty)
                   IconButton(
+                    tooltip: _isExpanded ? 'Collapse subtasks' : 'Expand subtasks',
                     icon: Icon(
                       _isExpanded ? Icons.expand_less : Icons.expand_more,
                       color: AppTokens.textSecondary,

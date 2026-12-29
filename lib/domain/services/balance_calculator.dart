@@ -8,6 +8,7 @@ import '../models/life_area.dart';
 import '../models/money_transaction.dart';
 import '../models/rich_note.dart';
 import '../models/task_item.dart';
+import '../models/time_entry.dart';
 import 'week_calendar.dart';
 
 /// Pure deterministic Balance Index & weekly area aggregation calculator.
@@ -74,6 +75,7 @@ class BalanceCalculator {
     required List<MoneyTransaction> transactions,
     required List<RichNote> notes,
     required List<JournalEntry> entries,
+    List<TimeEntry> timeEntries = const [],
     double lambda = defaultLambda,
   }) {
     final activeAreas = areas.where((a) => !a.isArchived).toList()
@@ -107,6 +109,7 @@ class BalanceCalculator {
       transactions: transactions,
       notes: notes,
       entries: entries,
+      timeEntries: timeEntries,
     );
 
     final currentBuckets = _aggregateWindow(
@@ -122,6 +125,7 @@ class BalanceCalculator {
       transactions: transactions,
       notes: notes,
       entries: entries,
+      timeEntries: timeEntries,
     );
 
     // 4-week rolling average over the 4 full weeks strictly preceding the current week.
@@ -141,6 +145,7 @@ class BalanceCalculator {
         transactions: transactions,
         notes: notes,
         entries: entries,
+        timeEntries: timeEntries,
       );
     }).toList();
 
@@ -246,6 +251,7 @@ class BalanceCalculator {
     required List<MoneyTransaction> transactions,
     required List<RichNote> notes,
     required List<JournalEntry> entries,
+    List<TimeEntry> timeEntries = const [],
   }) {
     final buckets = <String, _AreaWindowBucket>{};
     final taskIdsWithFocus = <String>{};
@@ -278,6 +284,35 @@ class BalanceCalculator {
           entityId: session.id,
           title: session.taskTitle,
           ts: ts,
+          minutes: mins,
+          isEstimated: false,
+        ),
+      );
+    }
+
+    // 1b. Part 17 real time_entries (timer & manual; skip focus duplicates already counted).
+    for (final te in timeEntries) {
+      if (te.source == TimeEntrySource.focus &&
+          seenFocusSessionIds.contains(te.id.replaceFirst('te_focus_', ''))) {
+        continue;
+      }
+      if (te.taskId != null) {
+        taskIdsWithFocus.add(te.taskId!);
+      }
+      final areaId = te.areaId;
+      if (areaId == null || !activeAreaIds.contains(areaId)) continue;
+      if (!WeekCalendar.isInWindow(te.startAt, windowStart, windowEnd)) continue;
+      final mins = te.durationMinutes;
+      if (mins <= 0) continue;
+
+      final bucket = bucketFor(areaId);
+      bucket.trackedMinutes += mins;
+      bucket.contributors.add(
+        AreaContributor(
+          entityType: 'time_entry',
+          entityId: te.id,
+          title: te.title,
+          ts: te.startAt,
           minutes: mins,
           isEstimated: false,
         ),
@@ -447,6 +482,7 @@ class BalanceCalculator {
     required List<MoneyTransaction> transactions,
     required List<RichNote> notes,
     required List<JournalEntry> entries,
+    List<TimeEntry> timeEntries = const [],
   }) {
     final latest = <String, DateTime>{};
 
@@ -471,6 +507,9 @@ class BalanceCalculator {
     }
     for (final f in focusSessions) {
       record(f.areaId, f.endedAt ?? f.startedAt);
+    }
+    for (final te in timeEntries) {
+      record(te.areaId, te.endAt);
     }
     for (final tx in transactions) {
       record(tx.areaId, tx.date);

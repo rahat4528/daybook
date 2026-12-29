@@ -7,8 +7,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app_repository.dart';
 import '../repositories/area_repository_port.dart';
+import '../../domain/models/accessibility_settings.dart';
 import '../../domain/models/automation_rule.dart';
 import '../../domain/models/mode_model.dart';
+import '../../domain/models/on_device_ai_models.dart';
 import '../../domain/models/task_item.dart';
 import '../../domain/models/alarm_item.dart';
 import '../../domain/models/habit_item.dart';
@@ -23,6 +25,12 @@ import '../../domain/models/daily_plan_block.dart';
 import '../../domain/models/rich_note.dart';
 import '../../domain/models/student_models.dart';
 import '../../domain/models/life_area.dart';
+import '../../domain/models/life_admin_models.dart';
+import '../../domain/models/place_models.dart';
+import '../../domain/models/review_models.dart';
+import '../../domain/models/routine_models.dart';
+import '../../domain/models/space_models.dart';
+import '../../domain/models/time_entry.dart';
 import '../../domain/services/week_calendar.dart';
 
 /// JSON-backed state store adapter implementing [AppStateStorePort].
@@ -181,6 +189,22 @@ class LocalStorageService implements AppStateStorePort {
           'areaNeglectNudgesEnabled': repo.areaRepository.neglectNudgesEnabled,
           'areaBackfillReviewed': repo.areaRepository.backfillReviewed,
           'automationsPaused': repo.ruleRepository.automationsPaused,
+          'timeIdleThresholdMinutes': repo.timeTrackingRepository.idleThresholdMinutes,
+          'useCalibratedDurationsInPlanner':
+              repo.timeTrackingRepository.useCalibratedDurationsInPlanner,
+          'activeTimer': repo.timeTrackingRepository.activeTimer?.toJson(),
+          'areaWeeklyBudgetsMinutes': repo.timeTrackingRepository.getAreaWeeklyBudgetsMinutes(),
+          'aiCoachEnabled': repo.reviewRepository.aiCoachEnabled,
+          'dayMapEnabled': repo.placeRepository.dayMapEnabled,
+          'userCommuteBufferMinutes': repo.placeRepository.userCommuteBufferMinutes,
+          'rainAdjustmentMinutes': repo.placeRepository.rainAdjustmentMinutes,
+          'foregroundDisclosureAccepted': repo.placeRepository.foregroundDisclosureAccepted,
+          'backgroundDisclosureAccepted': repo.placeRepository.backgroundDisclosureAccepted,
+          'locationPermissionLevel': repo.placeRepository.permissionLevel.value,
+          'nightstandSettings': repo.routineRepository.nightstandSettings.toJson(),
+          'accessibilitySettings': repo.accessibilitySettings.toJson(),
+          'onDeviceAiFlags': repo.onDeviceAiFlags.toJson(),
+          'sharedSpacesEnabled': repo.spaceRepository.sharedSpacesEnabled,
         },
         'tasks': repo.taskService.tasks.map((t) => t.toJson()).toList(),
         'goals': repo.tasksAndGoalsRepository.getGoals().map((g) => g.toJson()).toList(),
@@ -207,6 +231,34 @@ class LocalStorageService implements AppStateStorePort {
         'modeSchedules': repo.modeRepository.getSchedules().map((s) => s.toJson()).toList(),
         'rules': repo.ruleRepository.getRules().map((r) => r.toJson()).toList(),
         'ruleRuns': repo.ruleRepository.getRuleRuns().map((r) => r.toJson()).toList(),
+        'timeEntries': repo.timeTrackingRepository.getTimeEntries().map((e) => e.toJson()).toList(),
+        'calibrationStats':
+            repo.timeTrackingRepository.getCalibrationStats().map((s) => s.toJson()).toList(),
+        'reviews': repo.reviewRepository.getReviews().map((r) => r.toJson()).toList(),
+        'reviewAnswers': repo.reviewRepository.getAllAnswers().map((a) => a.toJson()).toList(),
+        'chapters': repo.reviewRepository.getChapters().map((c) => c.toJson()).toList(),
+        'decisions': repo.reviewRepository.getDecisions().map((d) => d.toJson()).toList(),
+        'decisionReviews':
+            repo.reviewRepository.getDecisionReviews().map((r) => r.toJson()).toList(),
+        'places': repo.placeRepository.getPlaces().map((p) => p.toJson()).toList(),
+        'placeEvents': repo.placeRepository.getPlaceEvents().map((e) => e.toJson()).toList(),
+        'commuteStats': repo.placeRepository.getCommuteStats().map((s) => s.toJson()).toList(),
+        'subscriptions': repo.lifeAdminRepository.getSubscriptions().map((e) => e.toJson()).toList(),
+        'packs': repo.lifeAdminRepository.getPacks().map((e) => e.toJson()).toList(),
+        'medicineSchedules':
+            repo.lifeAdminRepository.getMedicineSchedules().map((e) => e.toJson()).toList(),
+        'doseLogs': repo.lifeAdminRepository.getDoseLogs().map((e) => e.toJson()).toList(),
+        'warranties': repo.lifeAdminRepository.getWarranties().map((e) => e.toJson()).toList(),
+        'trips': repo.lifeAdminRepository.getTrips().map((e) => e.toJson()).toList(),
+        'tripItems': repo.lifeAdminRepository.getTripItems().map((e) => e.toJson()).toList(),
+        'routines': repo.routineRepository.getRoutines().map((e) => e.toJson()).toList(),
+        'routineSteps': repo.routineRepository.getAllSteps().map((e) => e.toJson()).toList(),
+        'routineRuns': repo.routineRepository.getRuns().map((e) => e.toJson()).toList(),
+        'spaces': repo.spaceRepository.getSpaces().map((e) => e.toJson()).toList(),
+        'spaceMembers': repo.spaceRepository.getMembers().map((e) => e.toJson()).toList(),
+        'spaceItems': repo.spaceRepository.getItems().map((e) => e.toJson()).toList(),
+        'quests': repo.spaceRepository.getQuests().map((e) => e.toJson()).toList(),
+        'questMembers': repo.spaceRepository.getQuestMembers().map((e) => e.toJson()).toList(),
       };
 
   /// Public helper exposing repository serialization for migration adapters.
@@ -323,6 +375,243 @@ class LocalStorageService implements AppStateStorePort {
           s['areaBackfillReviewed'] as bool? ?? false;
       repo.ruleRepository.automationsPaused =
           s['automationsPaused'] as bool? ?? false;
+      final storedIdle = s['timeIdleThresholdMinutes'] as int?;
+      if (storedIdle != null) {
+        repo.timeTrackingRepository.idleThresholdMinutes = storedIdle;
+      }
+      repo.timeTrackingRepository.useCalibratedDurationsInPlanner =
+          s['useCalibratedDurationsInPlanner'] == true;
+      repo.reviewRepository.aiCoachEnabled = s['aiCoachEnabled'] == true;
+      repo.placeRepository.dayMapEnabled = s['dayMapEnabled'] == true;
+      final buf = s['userCommuteBufferMinutes'] as int?;
+      if (buf != null) repo.placeRepository.userCommuteBufferMinutes = buf;
+      final rain = s['rainAdjustmentMinutes'] as int?;
+      if (rain != null) repo.placeRepository.rainAdjustmentMinutes = rain;
+      repo.placeRepository.foregroundDisclosureAccepted =
+          s['foregroundDisclosureAccepted'] == true;
+      repo.placeRepository.backgroundDisclosureAccepted =
+          s['backgroundDisclosureAccepted'] == true;
+      repo.placeRepository.permissionLevel = LocationAccessLevel.fromString(
+        s['locationPermissionLevel'] as String?,
+      );
+      if (s['nightstandSettings'] is Map) {
+        repo.routineRepository.nightstandSettings = NightstandSettings.fromJson(
+          Map<String, dynamic>.from(s['nightstandSettings'] as Map),
+        );
+      }
+      if (s['accessibilitySettings'] is Map) {
+        repo.accessibilitySettings = AccessibilitySettings.fromJson(
+          Map<String, dynamic>.from(s['accessibilitySettings'] as Map),
+        );
+      }
+      if (s['onDeviceAiFlags'] is Map) {
+        repo.onDeviceAiFlags = OnDeviceAiFlags.fromJson(
+          Map<String, dynamic>.from(s['onDeviceAiFlags'] as Map),
+        );
+      }
+      repo.spaceRepository.sharedSpacesEnabled = s['sharedSpacesEnabled'] == true;
+      if (s['activeTimer'] is Map) {
+        repo.timeTrackingRepository.activeTimer = ActiveTimerState.fromJson(
+          Map<String, dynamic>.from(s['activeTimer'] as Map),
+        );
+      } else {
+        repo.timeTrackingRepository.activeTimer = null;
+      }
+      if (s['areaWeeklyBudgetsMinutes'] is Map) {
+        final rawBudgets = s['areaWeeklyBudgetsMinutes'] as Map;
+        final parsed = <String, int>{};
+        for (final e in rawBudgets.entries) {
+          final v = (e.value as num?)?.toInt();
+          if (v != null && v > 0) parsed[e.key.toString()] = v;
+        }
+        repo.timeTrackingRepository.replaceAllAreaWeeklyBudgets(parsed);
+      }
+    }
+
+    // 1c. Part 17 Time Tracking & Calibration
+    if (data['timeEntries'] is List) {
+      repo.timeTrackingRepository.replaceAllTimeEntries(
+        (data['timeEntries'] as List)
+            .map((item) => TimeEntry.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['calibrationStats'] is List) {
+      repo.timeTrackingRepository.replaceAllCalibrationStats(
+        (data['calibrationStats'] as List)
+            .map((item) => CalibrationStat.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+
+    // 1d. Part 19 Reviews, Chapters & Decisions
+    final revList = (data['reviews'] is List)
+        ? (data['reviews'] as List)
+            .map((item) => ReviewRecord.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList()
+        : <ReviewRecord>[];
+    final revAnsList = (data['reviewAnswers'] is List)
+        ? (data['reviewAnswers'] as List)
+            .map((item) => ReviewAnswer.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList()
+        : <ReviewAnswer>[];
+    if (revList.isNotEmpty || revAnsList.isNotEmpty) {
+      repo.reviewRepository.replaceAllReviews(revList, revAnsList);
+    }
+    if (data['chapters'] is List) {
+      repo.reviewRepository.replaceAllChapters(
+        (data['chapters'] as List)
+            .map((item) => LifeChapter.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['decisions'] is List) {
+      repo.reviewRepository.replaceAllDecisions(
+        (data['decisions'] as List)
+            .map((item) => DecisionRecord.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['decisionReviews'] is List) {
+      repo.reviewRepository.replaceAllDecisionReviews(
+        (data['decisionReviews'] as List)
+            .map((item) => DecisionReview.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+
+    // 1e. Part 20 Places & Smart Context
+    if (data['places'] is List) {
+      repo.placeRepository.replaceAllPlaces(
+        (data['places'] as List)
+            .map((item) => SavedPlace.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['placeEvents'] is List) {
+      repo.placeRepository.replaceAllPlaceEvents(
+        (data['placeEvents'] as List)
+            .map((item) => PlaceEvent.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['commuteStats'] is List) {
+      repo.placeRepository.replaceAllCommuteStats(
+        (data['commuteStats'] as List)
+            .map((item) => CommuteStat.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+
+    // 1f. Part 21 Life Admin (non-Vault; vault_items live ONLY in daybook_vault.sqlite)
+    if (data['subscriptions'] is List) {
+      repo.lifeAdminRepository.replaceAllSubscriptions(
+        (data['subscriptions'] as List)
+            .map((item) => SubscriptionItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['packs'] is List) {
+      repo.lifeAdminRepository.replaceAllPacks(
+        (data['packs'] as List)
+            .map((item) => PackItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['medicineSchedules'] is List) {
+      repo.lifeAdminRepository.replaceAllMedicineSchedules(
+        (data['medicineSchedules'] as List)
+            .map((item) => MedicineSchedule.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['doseLogs'] is List) {
+      repo.lifeAdminRepository.replaceAllDoseLogs(
+        (data['doseLogs'] as List)
+            .map((item) => DoseLog.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['warranties'] is List) {
+      repo.lifeAdminRepository.replaceAllWarranties(
+        (data['warranties'] as List)
+            .map((item) => WarrantyItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['trips'] is List) {
+      repo.lifeAdminRepository.replaceAllTrips(
+        (data['trips'] as List)
+            .map((item) => TripPlan.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['tripItems'] is List) {
+      repo.lifeAdminRepository.replaceAllTripItems(
+        (data['tripItems'] as List)
+            .map((item) => TripPackingItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+
+    // 1g. Part 18 Routines & Runs
+    if (data['routines'] is List) {
+      repo.routineRepository.replaceAllRoutines(
+        (data['routines'] as List)
+            .map((item) => RoutineModel.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['routineSteps'] is List) {
+      repo.routineRepository.replaceAllSteps(
+        (data['routineSteps'] as List)
+            .map((item) => RoutineStepModel.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['routineRuns'] is List) {
+      repo.routineRepository.replaceAllRuns(
+        (data['routineRuns'] as List)
+            .map((item) => RoutineRunModel.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+
+    // 1h. Part 22 Shared Spaces & Social Quests (ciphertext envelopes only)
+    if (data['spaces'] is List) {
+      repo.spaceRepository.replaceAllSpaces(
+        (data['spaces'] as List)
+            .map((item) => SharedSpace.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['spaceMembers'] is List) {
+      repo.spaceRepository.replaceAllMembers(
+        (data['spaceMembers'] as List)
+            .map((item) => SpaceMember.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['spaceItems'] is List) {
+      repo.spaceRepository.replaceAllItems(
+        (data['spaceItems'] as List)
+            .map((item) => SpaceItemEnvelope.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['quests'] is List) {
+      repo.spaceRepository.replaceAllQuests(
+        (data['quests'] as List)
+            .map((item) => SocialQuest.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
+    }
+    if (data['questMembers'] is List) {
+      repo.spaceRepository.replaceAllQuestMembers(
+        (data['questMembers'] as List)
+            .map((item) => QuestMemberStatus.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList(),
+      );
     }
 
     // 1b. Modes & Automations (Part 16)

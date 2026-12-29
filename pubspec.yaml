@@ -45,6 +45,7 @@ dependencies:
   sqlite3: ^3.0.0
   flutter_secure_storage: ^11.0.0
   path: ^1.9.1
+  archive: ^4.0.0
 
 dev_dependencies:
   flutter_test:

@@ -2,9 +2,18 @@ import 'package:flutter/material.dart';
 import '../../core/design/app_tokens.dart';
 import '../../data/app_repository.dart';
 import '../../domain/services/week_calendar.dart';
+import 'accessibility_screen.dart';
 import 'areas_screen.dart';
+import 'integrations_screen.dart';
+import 'life_admin_screen.dart';
 import 'modes_screen.dart';
+import 'on_device_ai_settings_screen.dart';
+import 'places_screen.dart';
+import 'reviews_screen.dart';
+import 'routines_screen.dart';
 import 'rules_screen.dart';
+import 'shared_spaces_screen.dart';
+import 'time_tracking_screen.dart';
 import 'money_screen.dart';
 import 'people_screen.dart';
 import 'student_screen.dart';
@@ -67,6 +76,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final simplified = repository.accessibilitySettings.simplifiedMode;
 
     return Scaffold(
       appBar: AppBar(
@@ -109,6 +119,33 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
           ),
+          const SizedBox(height: 12),
+          // Accessibility & Inclusion (Part 25)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.accessibility_new, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'অ্যাক্সেসিবিলিটি ও অন্তর্ভুক্তি' : 'Accessibility & Inclusion'),
+            subtitle: Text(
+              repository.isBangla
+                  ? 'পড়ার আরাম, ভয়েস মোড, ভিজ্যুয়াল অ্যালার্ম ও সহজ মোড'
+                  : 'Reading comfort, hands-free voice, deaf-friendly alarms & simplified mode',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AccessibilityScreen(
+                    initialSettings: repository.accessibilitySettings,
+                    onSettingsChanged: repository.updateAccessibilitySettings,
+                    voiceService: repository.handsFreeVoiceService,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          if (!simplified) ...[
           const SizedBox(height: 12),
           // Life Areas & Balance Wheel (Part 15)
           ListTile(
@@ -182,6 +219,127 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 12),
+          // Routines & Nightstand Mode (Part 18)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.playlist_play, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'রুটিন ও নাইটস্ট্যান্ড মোড' : 'Routines & Nightstand Mode'),
+            subtitle: Text(
+              repository.routineService.activeRun != null
+                  ? '${repository.isBangla ? "চলমান: " : "Active: "}${repository.routineService.activeRun!.routineName}'
+                  : '${repository.routineService.routines.length} ${repository.isBangla ? "রুটিন • OLED ঘড়ি" : "routines • OLED Nightstand"}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => RoutinesScreen(
+                    routineService: repository.routineService,
+                    alarms: repository.alarms,
+                    tasks: repository.taskService.tasks,
+                    dndController: repository.ruleInterpreter.dndController,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Time Tracking & Calibration (Part 17)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.timelapse, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'সময় ট্র্যাকিং ও ক্যালিব্রেশন' : 'Time Tracking & Calibration'),
+            subtitle: Text(
+              repository.timeTrackingService.activeTimer != null
+                  ? '${repository.isBangla ? "চলমান: " : "Running: "}${repository.timeTrackingService.activeTimer!.title}'
+                  : '${repository.timeTrackingService.entries.length} ${repository.isBangla ? "এন্ট্রি" : "entries"} • ${repository.timeTrackingService.useCalibratedDurationsInPlanner ? (repository.isBangla ? "প্ল্যানার ক্যালিব্রেশন চালু" : "Planner calibration ON") : (repository.isBangla ? "প্ল্যানার ক্যালিব্রেশন বন্ধ" : "Planner calibration OFF")}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => TimeTrackingScreen(
+                    service: repository.timeTrackingService,
+                    planBlocks: repository.planBlocks,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Life Admin & Vault (Part 21)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.lock_outline, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'লাইফ অ্যাডমিন ও এনক্রিপ্টেড ভল্ট' : 'Life Admin & Vault'),
+            subtitle: Text(
+              repository.isBangla
+                  ? 'ভল্ট, বিল, ওষুধের রিমাইন্ডার, ওয়ারেন্টি ও অফলাইন ট্রিপ'
+                  : 'Vault, Bills, Medicine Reminders, Warranties & Trips',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => LifeAdminScreen(
+                    service: repository.lifeAdminService,
+                    vaultService: repository.vaultService,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Places & Smart Context (Part 20)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.place_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'স্থান ও স্মার্ট কনটেক্সট' : 'Places & Smart Context'),
+            subtitle: Text(
+              '${repository.placeService.places.length} ${repository.isBangla ? "স্থান • শুধু ডিভাইসে" : "places • on-device only"}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlacesScreen(
+                    service: repository.placeService,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Reviews, Chapters, Decisions & Coach (Part 19)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.rate_review_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'পর্যালোচনা, অধ্যায় ও সিদ্ধান্ত' : 'Reviews, Chapters & Decisions'),
+            subtitle: Text(
+              '${repository.reviewService.getReviews().length} ${repository.isBangla ? "পর্যালোচনা" : "reviews"} • ${repository.reviewService.getDecisions().length} ${repository.isBangla ? "সিদ্ধান্ত" : "decisions"}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ReviewsScreen(
+                    service: repository.reviewService,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
           // Week Start Day (Part 15 — Locale-aware)
           ListTile(
             tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -211,6 +369,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           // Money & Dhar
+          ],
           ListTile(
             tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -316,6 +475,79 @@ class SettingsScreen extends StatelessWidget {
                 repository.lockService.setBiometricEnabled(val);
               },
             ),
+          ),
+          const SizedBox(height: 12),
+          // Unified AI & On-Device AI Controls (Part 24)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.memory_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'এআই ও অন-ডিভাইস নিয়ন্ত্রণ' : 'AI Features & On-Device AI'),
+            subtitle: Text(
+              repository.onDeviceAiFlags.anyExperimentalEnabled
+                  ? (repository.isBangla ? 'পরীক্ষামূলক ফ্ল্যাগ সক্রিয়' : 'Experimental flags active')
+                  : (repository.isBangla ? 'সব পরীক্ষামূলক ফ্ল্যাগ বন্ধ' : 'All experimental flags OFF'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => OnDeviceAiSettingsScreen(
+                    repository: repository,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Shared Spaces & Social Quests (Part 22 — EXPERIMENTAL)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.groups_outlined, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'শেয়ার্ড স্পেস ও কোয়েস্ট (পরীক্ষামূলক)' : 'Shared Spaces & Quests (Experimental)'),
+            subtitle: Text(
+              repository.spaceRepository.sharedSpacesEnabled
+                  ? '${repository.spaceRepository.getSpaces().length} spaces • E2EE'
+                  : (repository.isBangla ? 'স্বাধীন নিরাপত্তা রিভিউ পর্যন্ত বন্ধ' : 'OFF by default until external crypto review'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => SharedSpacesScreen(
+                    repository: repository.spaceRepository,
+                    onChanged: repository.notifyDataChanged,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          // Integrations & Data Portability (Part 26)
+          ListTile(
+            tileColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: const Icon(Icons.import_export, color: AppColors.accentLime),
+            title: Text(repository.isBangla ? 'ইন্টিগ্রেশন ও ডেটা পোর্টেবিলিটি' : 'Integrations & Data Portability'),
+            subtitle: Text(
+              repository.isBangla
+                  ? 'Health Connect, ICS ক্যালেন্ডার, CSV ইম্পোর্ট ও ZIP ব্যাকআপ'
+                  : 'Health Connect, ICS calendar, CSV import & open ZIP export',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => IntegrationsScreen(
+                    repository: repository,
+                    isBangla: repository.isBangla,
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           // Battery Killers Onboarding Guide

@@ -369,6 +369,7 @@ class _BookScreenState extends State<BookScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
+                    tooltip: widget.isBangla ? 'আগের মাস' : 'Previous month',
                     icon: const Icon(Icons.chevron_left, color: AppTokens.textPrimary),
                     onPressed: () => _changeMonth(-1),
                     padding: EdgeInsets.zero,
@@ -384,6 +385,7 @@ class _BookScreenState extends State<BookScreen> {
                     ),
                   ),
                   IconButton(
+                    tooltip: widget.isBangla ? 'পরের মাস' : 'Next month',
                     icon: const Icon(Icons.chevron_right, color: AppTokens.textPrimary),
                     onPressed: () => _changeMonth(1),
                     padding: EdgeInsets.zero,
@@ -404,6 +406,7 @@ class _BookScreenState extends State<BookScreen> {
                 prefixIcon: const Icon(Icons.search, color: AppTokens.textSecondary, size: 18),
                 suffixIcon: (_searchQuery.isNotEmpty || _selectedAreaFilterId != null)
                     ? IconButton(
+                        tooltip: widget.isBangla ? 'খোঁজ ও ফিল্টার মুছুন' : 'Clear search and filter',
                         icon: const Icon(Icons.close, color: AppTokens.textSecondary, size: 16),
                         onPressed: () {
                           _searchController.clear();

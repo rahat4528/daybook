@@ -510,6 +510,7 @@ class _WakeQuestScreenState extends State<WakeQuestScreen> {
         ),
         const SizedBox(height: 24),
         IconButton(
+          tooltip: widget.isBangla ? 'ভয়েস চ্যালেঞ্জ পরীক্ষা করুন' : 'Test voice challenge match',
           iconSize: 64,
           icon: const Icon(Icons.mic, color: AppTokens.accentLime),
           onPressed: () => _submitInput(ch.expectedPhrase), // Simulates speech recognition match

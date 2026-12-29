@@ -8,11 +8,13 @@ import '../../domain/models/life_area.dart';
 import '../../domain/services/area_service.dart';
 import '../../domain/services/planner_algorithm.dart';
 import '../../domain/services/task_service.dart';
+import '../../domain/services/time_tracking_service.dart';
 import '../widgets/task_card.dart';
 
 class TasksScreen extends StatefulWidget {
   final TaskService taskService;
   final AreaService? areaService;
+  final TimeTrackingService? timeTrackingService;
   final VoidCallback onDataChanged;
   final bool isBangla;
 
@@ -20,6 +22,7 @@ class TasksScreen extends StatefulWidget {
     super.key,
     required this.taskService,
     this.areaService,
+    this.timeTrackingService,
     required this.onDataChanged,
     this.isBangla = false,
   });
@@ -97,6 +100,7 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
                           style: const TextStyle(color: AppTokens.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         IconButton(
+                          tooltip: widget.isBangla ? 'বন্ধ করুন' : 'Close task sheet',
                           icon: const Icon(Icons.close, color: AppTokens.textSecondary),
                           onPressed: () => Navigator.of(ctx).pop(),
                         ),
@@ -268,6 +272,7 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
                         ),
                         const SizedBox(width: 8),
                         IconButton(
+                          tooltip: widget.isBangla ? 'উপ-কাজ যোগ করুন' : 'Add subtask',
                           icon: const Icon(Icons.add_circle, color: AppTokens.accentLime),
                           onPressed: () {
                             final text = subtaskController.text.trim();
@@ -365,6 +370,7 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
         ),
         actions: [
           IconButton(
+            tooltip: widget.isBangla ? 'নতুন কাজ যোগ করুন' : 'Add task',
             icon: const Icon(Icons.add, color: AppTokens.accentLime),
             onPressed: _showAddTaskSheet,
           ),
@@ -461,21 +467,81 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
       itemCount: tasks.length,
       itemBuilder: (ctx, index) {
         final task = tasks[index];
-        return TaskCard(
-          task: task,
-          isBangla: widget.isBangla,
-          onToggleComplete: () {
-            widget.taskService.toggleTaskCompletion(task.id);
-            widget.onDataChanged();
-          },
-          onToggleSubtask: (stId) {
-            widget.taskService.toggleSubtask(task.id, stId);
-            widget.onDataChanged();
-          },
-          onDelete: () {
-            widget.taskService.deleteTask(task.id);
-            widget.onDataChanged();
-          },
+        final tt = widget.timeTrackingService;
+        final isRunning = tt?.activeTimer?.taskId == task.id;
+        final suggestion = (!task.isCompleted && tt != null)
+            ? tt.suggestionForTask(task, isBangla: widget.isBangla)
+            : null;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TaskCard(
+              task: task,
+              isBangla: widget.isBangla,
+              onToggleComplete: () {
+                widget.taskService.toggleTaskCompletion(task.id);
+                tt?.refreshCalibration(isBangla: widget.isBangla);
+                widget.onDataChanged();
+              },
+              onToggleSubtask: (stId) {
+                widget.taskService.toggleSubtask(task.id, stId);
+                widget.onDataChanged();
+              },
+              onDelete: () {
+                widget.taskService.deleteTask(task.id);
+                widget.onDataChanged();
+              },
+            ),
+            if (tt != null && !task.isCompleted)
+              Padding(
+                padding: const EdgeInsets.only(left: 20, right: 20, bottom: 6),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: isRunning ? AppTokens.errorRed : AppTokens.accentLime,
+                      ),
+                      onPressed: () {
+                        if (isRunning) {
+                          tt.stopTimer();
+                        } else {
+                          tt.startTimer(task);
+                        }
+                        setState(() {});
+                      },
+                      icon: Icon(
+                        isRunning ? Icons.stop_circle_outlined : Icons.play_circle_outline,
+                        size: 16,
+                      ),
+                      label: Text(
+                        isRunning
+                            ? (widget.isBangla ? 'টাইমার থামান' : 'Stop Timer')
+                            : (widget.isBangla ? 'টাইমার শুরু' : 'Start Timer'),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    if (suggestion != null)
+                      ActionChip(
+                        backgroundColor: AppTokens.surface1,
+                        side: const BorderSide(color: AppTokens.border),
+                        label: Text(
+                          suggestion.formatMessage(isBangla: widget.isBangla),
+                          style: const TextStyle(color: AppTokens.textSecondary, fontSize: 10.5),
+                        ),
+                        onPressed: () {
+                          tt.applySuggestion(suggestion);
+                          setState(() {});
+                        },
+                      ),
+                  ],
+                ),
+              ),
+          ],
         );
       },
     );

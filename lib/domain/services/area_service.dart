@@ -13,6 +13,7 @@ import 'money_service.dart';
 import 'task_service.dart';
 import 'week_calendar.dart';
 import '../models/rich_note.dart';
+import '../models/time_entry.dart';
 
 /// Manages editable Life Areas, weekly targets, Balance Index reports,
 /// opt-in neglect nudges (max 2/week), quarterly Book snapshots, and
@@ -32,6 +33,7 @@ class AreaService extends ChangeNotifier {
   final EntriesRepository entriesRepository;
   final List<RichNote> Function() notesReader;
   final void Function(String noteId, String? areaId) noteAreaUpdater;
+  final List<TimeEntry> Function()? timeEntriesReader;
   final VoidCallback? onChanged;
 
   AreaService({
@@ -44,6 +46,7 @@ class AreaService extends ChangeNotifier {
     required this.entriesRepository,
     required this.notesReader,
     required this.noteAreaUpdater,
+    this.timeEntriesReader,
     this.onChanged,
   });
 
@@ -218,6 +221,7 @@ class AreaService extends ChangeNotifier {
       transactions: moneyService.transactions,
       notes: notesReader(),
       entries: entriesRepository.entries,
+      timeEntries: timeEntriesReader?.call() ?? const [],
       lambda: lambda,
     );
   }

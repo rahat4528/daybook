@@ -7,6 +7,8 @@ import { LlmProxyService } from './modules/llm-proxy/llm-proxy.service';
 import { LlmProxyController } from './modules/llm-proxy/llm-proxy.controller';
 import { BuddyService } from './modules/buddy/buddy.service';
 import { BuddyController } from './modules/buddy/buddy.controller';
+import { SpacesService } from './modules/spaces/spaces.service';
+import { SpacesController } from './modules/spaces/spaces.controller';
 import { JobsService } from './modules/jobs/jobs.service';
 import { HealthController } from './modules/health/health.controller';
 
@@ -16,6 +18,7 @@ import { HealthController } from './modules/health/health.controller';
     AuthController,
     SyncController,
     BuddyController,
+    SpacesController,
     LlmProxyController,
     HealthController,
   ],
@@ -24,6 +27,7 @@ import { HealthController } from './modules/health/health.controller';
     SyncService,
     LlmProxyService,
     BuddyService,
+    SpacesService,
     {
       provide: JobsService,
       useFactory: (syncService: SyncService) => new JobsService(syncService),
@@ -35,6 +39,7 @@ import { HealthController } from './modules/health/health.controller';
     SyncService,
     LlmProxyService,
     BuddyService,
+    SpacesService,
     JobsService,
   ],
 })

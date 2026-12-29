@@ -22,6 +22,9 @@ class FocusService extends ChangeNotifier {
   bool isFlipToFocusEnabled = true;
   bool _isFaceDown = false;
 
+  /// Optional hook invoked when a session completes (wired to Part 17 Time Tracking).
+  void Function(FocusSession session)? onSessionCompleted;
+
   FocusState get state => _state;
   int get targetSeconds => _targetSeconds;
   int get secondsRemaining => _secondsRemaining;
@@ -180,6 +183,7 @@ class FocusService extends ChangeNotifier {
       source: 'focus_zone',
     ));
 
+    onSessionCompleted?.call(session);
     notifyListeners();
     return session;
   }

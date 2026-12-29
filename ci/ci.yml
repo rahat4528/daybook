@@ -89,3 +89,34 @@ jobs:
 
       - name: Run Automated Website Visual & Component Verifications (40/40 Tests)
         run: node website/verify_website.js
+
+  # ============================================================================
+  # 4. WEB COMPANION PWA (PART 23 — E2EE CLIENT-SIDE DECRYPTION)
+  # ============================================================================
+  web-companion-ci:
+    name: Web Companion Security, Crypto & Build Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Web Companion Dependencies
+        working-directory: web-companion
+        run: npm install --no-audit=false
+
+      - name: Dependency Vulnerability Scan
+        working-directory: web-companion
+        run: npm audit --audit-level=high
+
+      - name: Run WebCrypto, QR Pairing, XSS & Zero-Knowledge Sync Tests
+        working-directory: web-companion
+        run: npm test
+
+      - name: Build Next.js Web Companion
+        working-directory: web-companion
+        run: npm run build

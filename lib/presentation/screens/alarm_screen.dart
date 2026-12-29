@@ -73,6 +73,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
                           ),
                         ),
                         IconButton(
+                          tooltip: widget.isBangla ? 'বন্ধ করুন' : 'Close alarm dialog',
                           icon: const Icon(Icons.close, color: AppTokens.textSecondary),
                           onPressed: () => Navigator.of(ctx).pop(),
                         ),
@@ -346,6 +347,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
             },
           ),
           IconButton(
+            tooltip: widget.isBangla ? 'নতুন অ্যালার্ম যোগ করুন' : 'Add alarm',
             icon: const Icon(Icons.add, color: AppTokens.accentLime),
             onPressed: _showAddAlarmDialog,
           ),
@@ -466,6 +468,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
                             label: const Text('Test Challenge', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                           ),
                           IconButton(
+                            tooltip: widget.isBangla ? 'অ্যালার্ম মুছে ফেলুন' : 'Delete alarm',
                             icon: const Icon(Icons.delete_outline, size: 18, color: AppTokens.textSecondary),
                             onPressed: () {
                               final updated = List<AlarmItem>.from(widget.alarms)..removeAt(i);

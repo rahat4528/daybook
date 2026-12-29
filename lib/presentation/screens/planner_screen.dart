@@ -4,10 +4,13 @@ import '../../domain/models/daily_plan_block.dart';
 import '../../domain/models/task_item.dart';
 import '../../domain/services/planner_algorithm.dart';
 import '../../domain/services/task_service.dart';
+import '../../domain/services/time_tracking_service.dart';
+import 'time_tracking_screen.dart';
 
 class PlannerScreen extends StatefulWidget {
   final List<DailyPlanBlock> planBlocks;
   final TaskService taskService;
+  final TimeTrackingService? timeTrackingService;
   final Function(List<DailyPlanBlock>) onBlocksUpdated;
   final bool isBangla;
 
@@ -15,6 +18,7 @@ class PlannerScreen extends StatefulWidget {
     super.key,
     required this.planBlocks,
     required this.taskService,
+    this.timeTrackingService,
     required this.onBlocksUpdated,
     this.isBangla = false,
   });
@@ -46,6 +50,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
     _undoPlanSnapshot = List.from(widget.planBlocks);
 
+    final calibrated = widget.timeTrackingService?.activeCalibratedDurationsForPlanner();
     final result = PlannerAlgorithm.fitTasksIntoDay(
       tasks: candidateTasks,
       wakeHour: 7,
@@ -54,6 +59,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       sleepMinute: 0,
       fixedBlocks: widget.planBlocks.where((b) => b.taskId == null).toList(),
       isBangla: widget.isBangla,
+      calibratedDurationsByTaskId: calibrated,
     );
 
     setState(() {
@@ -272,6 +278,53 @@ class _PlannerScreenState extends State<PlannerScreen> {
       ),
       body: Column(
         children: [
+          if (widget.timeTrackingService != null)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTokens.surface1,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTokens.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.tune, color: AppTokens.accentLime, size: 16),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.isBangla
+                          ? 'ক্যালিব্রেটেড সময় ব্যবহার করুন'
+                          : 'Use calibrated durations',
+                      style: const TextStyle(color: AppTokens.textPrimary, fontSize: 12),
+                    ),
+                  ),
+                  Switch(
+                    value: widget.timeTrackingService!.useCalibratedDurationsInPlanner,
+                    activeThumbColor: AppTokens.accentLime,
+                    onChanged: (v) {
+                      widget.timeTrackingService!.setUseCalibratedDurationsInPlanner(v);
+                      setState(() {});
+                    },
+                  ),
+                  IconButton(
+                    tooltip: widget.isBangla ? 'সময় ট্র্যাকিং' : 'Time & Audit',
+                    icon: const Icon(Icons.timelapse, color: AppTokens.accentLime, size: 18),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TimeTrackingScreen(
+                            service: widget.timeTrackingService!,
+                            planBlocks: widget.planBlocks,
+                            isBangla: widget.isBangla,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
           // Overload Warning Banner
           if (_isOverloaded)
             Container(
@@ -456,6 +509,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                               ),
                             ),
                             IconButton(
+                              tooltip: widget.isBangla ? 'ব্লক সরান' : 'Remove plan block',
                               icon: const Icon(Icons.close, color: AppTokens.textSecondary, size: 16),
                               onPressed: () {
                                 final updated = List<DailyPlanBlock>.from(widget.planBlocks)

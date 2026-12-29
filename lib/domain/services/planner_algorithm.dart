@@ -30,7 +30,11 @@ class PlannerAlgorithm {
     required int sleepMinute,
     List<DailyPlanBlock> fixedBlocks = const [],
     bool isBangla = false,
+    Map<String, int>? calibratedDurationsByTaskId,
   }) {
+    int effectiveDuration(TaskItem task) =>
+        calibratedDurationsByTaskId?[task.id] ?? task.estimatedMinutes;
+
     // 1. Identify "Eat the Frog" task (highest priority + longest duration, unblocked)
     final eligibleTasks = tasks.where((t) => !t.isCompleted && !t.isBlocked).toList();
     final frogTask = pickEatTheFrog(eligibleTasks);
@@ -52,7 +56,8 @@ class PlannerAlgorithm {
     final occupiedMinutes = fixedBlocks.fold<int>(0, (sum, b) => sum + b.durationMinutes);
     final availableMinutes = (totalWorkWindowMinutes - occupiedMinutes).clamp(0, 1440);
 
-    final totalRequiredMinutes = sortedTasks.fold<int>(0, (sum, t) => sum + t.estimatedMinutes);
+    final totalRequiredMinutes =
+        sortedTasks.fold<int>(0, (sum, t) => sum + effectiveDuration(t));
     final isOverloaded = totalRequiredMinutes > availableMinutes;
     final deficit = isOverloaded ? totalRequiredMinutes - availableMinutes : 0;
 
@@ -65,7 +70,8 @@ class PlannerAlgorithm {
     int cursor = dayStartMinutes;
 
     for (final task in sortedTasks) {
-      if (cursor + task.estimatedMinutes > dayEndMinutes) {
+      final durationMins = effectiveDuration(task);
+      if (cursor + durationMins > dayEndMinutes) {
         // Exceeds available day bounds
         break;
       }
@@ -74,19 +80,19 @@ class PlannerAlgorithm {
       for (final fb in fixedBlocks) {
         final fbStart = fb.startHour * 60 + fb.startMinute;
         final fbEnd = fb.endHour * 60 + fb.endMinute;
-        if (cursor < fbEnd && cursor + task.estimatedMinutes > fbStart) {
+        if (cursor < fbEnd && cursor + durationMins > fbStart) {
           cursor = fbEnd + 5; // Move past fixed event
         }
       }
 
       final startH = cursor ~/ 60;
       final startM = cursor % 60;
-      final endTotal = cursor + task.estimatedMinutes;
+      final endTotal = cursor + durationMins;
       final endH = endTotal ~/ 60;
       final endM = endTotal % 60;
 
       final isInPeak = cursor >= peakStartMinutes && cursor < peakEndMinutes;
-      final isHighFriction = task.priority == TaskPriority.urgentImportant || task.estimatedMinutes >= 45;
+      final isHighFriction = task.priority == TaskPriority.urgentImportant || durationMins >= 45;
       final blockCategory = (isInPeak && isHighFriction) ? 'Deep Focus' : task.category;
 
       plannedBlocks.add(
@@ -103,7 +109,7 @@ class PlannerAlgorithm {
       );
 
       // Advance cursor + 10 minute buffer after heavy focus tasks
-      final buffer = task.estimatedMinutes >= 45 ? 10 : 5;
+      final buffer = durationMins >= 45 ? 10 : 5;
       cursor = endTotal + buffer;
     }
 

@@ -1,0 +1,10 @@
+{
+  "name": "DayBook Web Companion",
+  "short_name": "DayBook",
+  "description": "Zero-knowledge companion PWA — client-side decryption only.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#B6FF00",
+  "icons": []
+}
