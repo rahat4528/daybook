@@ -202,6 +202,21 @@ abstract class AppStateStorePort {
   Future<bool> saveAppState(covariant dynamic repo);
 }
 
+/// No-disk in-memory [AppStateStorePort] for headless unit and widget smoke tests.
+class InMemoryAppStateStore implements AppStateStorePort {
+  int saveCount = 0;
+
+  @override
+  Future<StorageLoadStatus> loadAppState(covariant dynamic repo) async =>
+      StorageLoadStatus.notFound;
+
+  @override
+  Future<bool> saveAppState(covariant dynamic repo) async {
+    saveCount++;
+    return true;
+  }
+}
+
 enum StorageLoadStatus {
   notFound,
   loaded,

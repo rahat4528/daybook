@@ -4,7 +4,9 @@ import 'core/design/app_tokens.dart';
 import 'core/design/app_typography.dart';
 import 'core/design/component_gallery.dart';
 import 'data/app_repository.dart';
+import 'data/database/encrypted_drift_state_store.dart';
 import 'data/platform/automation_platform_bridge.dart';
+import 'data/repositories/area_repository_port.dart';
 import 'presentation/screens/tasks_screen.dart';
 import 'presentation/screens/planner_screen.dart';
 import 'presentation/screens/alarm_screen.dart';
@@ -39,7 +41,9 @@ void main() {
 }
 
 class DayBookApp extends StatefulWidget {
-  const DayBookApp({super.key});
+  final AppStateStorePort? stateStore;
+
+  const DayBookApp({super.key, this.stateStore});
 
   @override
   State<DayBookApp> createState() => _DayBookAppState();
@@ -47,12 +51,16 @@ class DayBookApp extends StatefulWidget {
 
 class _DayBookAppState extends State<DayBookApp> {
   late final AppRepository _repository;
+  EncryptedDriftStateStore? _ownedStore;
 
   @override
   void initState() {
     super.initState();
-    _repository = AppRepository(dndController: const AutomationPlatformBridge())
-      ..addListener(_onRepositoryUpdated);
+    final store = widget.stateStore ?? (_ownedStore = EncryptedDriftStateStore());
+    _repository = AppRepository(
+      stateStore: store,
+      dndController: const AutomationPlatformBridge(),
+    )..addListener(_onRepositoryUpdated);
     _repository.loadPersistedData();
   }
 
@@ -64,6 +72,7 @@ class _DayBookAppState extends State<DayBookApp> {
   void dispose() {
     _repository.removeListener(_onRepositoryUpdated);
     _repository.dispose();
+    _ownedStore?.close();
     super.dispose();
   }
 

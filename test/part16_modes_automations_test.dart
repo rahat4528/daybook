@@ -537,7 +537,10 @@ void main() {
 
   group('Part 16 — AI Proposal-Only create_rule, Migration v2->v3 & Manifest Policy', () {
     test('AI create_rule ALWAYS proposes and never saves before user confirmation', () async {
-      final repo = AppRepository(seedDemoData: false);
+      final repo = AppRepository(
+        stateStore: InMemoryAppStateStore(),
+        seedDemoData: false,
+      );
       final validJson = {
         'schema_version': 1,
         'id': 'ai_rule_winddown',

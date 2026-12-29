@@ -209,62 +209,94 @@ class LocalStorageService implements AppStateStorePort {
         'ruleRuns': repo.ruleRepository.getRuleRuns().map((r) => r.toJson()).toList(),
       };
 
+  /// Public helper exposing repository serialization for migration adapters.
+  static Map<String, dynamic> serializeRepoToMap(AppRepository repo) =>
+      _serializeRepo(repo);
+
+  /// Public helper exposing repository hydration for migration adapters.
+  static void hydrateRepoFromMap(AppRepository repo, Map<String, dynamic> data) =>
+      _hydrateRepo(repo, data);
+
+  /// Reads, validates, and migrates legacy JSON (`v1 -> v2 -> v3`) in [dir].
+  ///
+  /// Fails safe on corrupted JSON: preserves the raw file and ensures a `.bak`
+  /// exists without modifying or deleting the source file.
+  static Future<LegacyJsonReadResult> readAndMigrateLegacyJson(
+    Directory dir, {
+    bool writeBackMigratedJson = false,
+  }) async {
+    final file = File('${dir.path}/$stateFileName');
+    final bakFile = File('${dir.path}/$backupFileName');
+    if (!await file.exists()) {
+      return const LegacyJsonReadResult(status: StorageLoadStatus.notFound);
+    }
+
+    final jsonStr = await file.readAsString();
+    if (jsonStr.trim().isEmpty) {
+      if (!await bakFile.exists()) {
+        await file.copy(bakFile.path);
+      }
+      return const LegacyJsonReadResult(status: StorageLoadStatus.corrupted);
+    }
+
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(jsonStr);
+    } catch (_) {
+      if (!await bakFile.exists()) {
+        await file.copy(bakFile.path);
+      }
+      return const LegacyJsonReadResult(status: StorageLoadStatus.corrupted);
+    }
+
+    if (decoded is! Map<String, dynamic>) {
+      if (!await bakFile.exists()) {
+        await file.copy(bakFile.path);
+      }
+      return const LegacyJsonReadResult(status: StorageLoadStatus.corrupted);
+    }
+
+    var data = decoded;
+    final fileVersion = (data['version'] as int?) ?? 1;
+    var migrated = false;
+
+    if (fileVersion < currentSchemaVersion) {
+      await file.copy(bakFile.path);
+      if (fileVersion < 2) {
+        data = migrateV1ToV2(data);
+      }
+      if ((data['version'] as int? ?? 2) < 3) {
+        data = migrateV2ToV3(data);
+      }
+      if (writeBackMigratedJson) {
+        await _atomicWrite(file, jsonEncode(data));
+      }
+      migrated = true;
+    }
+
+    return LegacyJsonReadResult(
+      status: migrated ? StorageLoadStatus.migrated : StorageLoadStatus.loaded,
+      data: data,
+      sourceVersion: fileVersion,
+    );
+  }
+
   @override
   Future<StorageLoadStatus> loadAppState(covariant AppRepository repo) async {
     try {
       final dir = await _resolveDir();
-      final file = File('${dir.path}/$stateFileName');
-      final bakFile = File('${dir.path}/$backupFileName');
-      if (!await file.exists()) {
-        return StorageLoadStatus.notFound;
+      final result = await readAndMigrateLegacyJson(
+        dir,
+        writeBackMigratedJson: true,
+      );
+      if (result.status == StorageLoadStatus.notFound ||
+          result.status == StorageLoadStatus.corrupted ||
+          result.data == null) {
+        return result.status;
       }
 
-      final jsonStr = await file.readAsString();
-      if (jsonStr.trim().isEmpty) {
-        if (!await bakFile.exists()) {
-          await file.copy(bakFile.path);
-        }
-        return StorageLoadStatus.corrupted;
-      }
-
-      final dynamic decoded;
-      try {
-        decoded = jsonDecode(jsonStr);
-      } catch (_) {
-        // Fail safe: preserve raw corrupted file and ensure a backup exists.
-        if (!await bakFile.exists()) {
-          await file.copy(bakFile.path);
-        }
-        return StorageLoadStatus.corrupted;
-      }
-
-      if (decoded is! Map<String, dynamic>) {
-        if (!await bakFile.exists()) {
-          await file.copy(bakFile.path);
-        }
-        return StorageLoadStatus.corrupted;
-      }
-
-      var data = decoded;
-      final fileVersion = (data['version'] as int?) ?? 1;
-      var migrated = false;
-
-      if (fileVersion < currentSchemaVersion) {
-        // Mandatory pre-migration backup before touching state file.
-        await file.copy(bakFile.path);
-        if (fileVersion < 2) {
-          data = migrateV1ToV2(data);
-        }
-        if ((data['version'] as int? ?? 2) < 3) {
-          data = migrateV2ToV3(data);
-        }
-        final migratedJson = jsonEncode(data);
-        await _atomicWrite(file, migratedJson);
-        migrated = true;
-      }
-
-      _hydrateRepo(repo, data);
-      return migrated ? StorageLoadStatus.migrated : StorageLoadStatus.loaded;
+      _hydrateRepo(repo, result.data!);
+      return result.status;
     } catch (e) {
       debugPrint('[LocalStorageService] Error loading state: $e');
       return StorageLoadStatus.corrupted;
@@ -535,4 +567,17 @@ class LocalStorageService implements AppStateStorePort {
       debugPrint('[LocalStorageService] Share binary error: $e');
     }
   }
+}
+
+/// Result of inspecting and optionally migrating legacy JSON state.
+class LegacyJsonReadResult {
+  final StorageLoadStatus status;
+  final Map<String, dynamic>? data;
+  final int? sourceVersion;
+
+  const LegacyJsonReadResult({
+    required this.status,
+    this.data,
+    this.sourceVersion,
+  });
 }

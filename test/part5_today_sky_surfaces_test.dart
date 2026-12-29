@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:daybook/data/repositories/area_repository_port.dart';
 import 'package:daybook/core/enums/core_enums.dart';
 import 'package:daybook/core/enums/task_priority.dart';
 import 'package:daybook/domain/models/weather_info.dart';
@@ -245,7 +246,7 @@ void main() {
     });
 
     testWidgets('DayBookApp Today Tab renders header, weather strip, habits, mood, and priorities', (tester) async {
-      await tester.pumpWidget(const DayBookApp());
+      await tester.pumpWidget(DayBookApp(stateStore: InMemoryAppStateStore()));
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('DAYBOOK'), findsOneWidget);

@@ -7,7 +7,7 @@
 [![NestJS](https://img.shields.io/badge/Backend-NestJS%2010-E0234E?logo=nestjs)](https://nestjs.com)
 [![Vercel Deployment](https://img.shields.io/badge/Vercel-Web%20Showcase-black?logo=vercel)](https://daybook-app.vercel.app)
 [![Render Deployment](https://img.shields.io/badge/Render-Backend%20API-46E3B7?logo=render)](https://daybook-backend.onrender.com)
-[![Storage](https://img.shields.io/badge/Storage-JSON%20v3%20(SQLCipher%20planned)-A3A3A3.svg)](docs/threat-model.md)
+[![Storage](https://img.shields.io/badge/Storage-Drift%20%2B%20sqlite3mc%20%2B%20FTS5-B6FF00.svg)](docs/decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/Tests-225%20Passing%20(100%25)-brightgreen.svg)](#empirical-measured-benchmarks)
 [![Download Android APK](https://img.shields.io/badge/Download%20APK-v1.0.0%20(54.2MB)-22C55E?logo=android&logoColor=white)](https://github.com/rahat4528/daybook/releases/latest/download/DayBook-v1.0.0.apk)
@@ -41,7 +41,7 @@ Most productivity applications isolate life into fragmented silos: one app for t
 **DayBook** reimagines personal organization through a single unifying metaphor: **every day is one page in a book**. Planning, waking up, focus sessions, habits, mood, money, people, academic study, and evening reflection all stream into that day's immutable journal log, so **the day writes itself**.
 
 ### Core Engineering Pillars
-- **100% Offline-First**: Built from the ground up to operate completely without internet connectivity. All scheduling, audio soundscapes, NLP parsing, and spaced repetition execute entirely on-device. (Local storage is currently unencrypted JSON v3; Drift + SQLCipher + FTS5 is planned — see [`docs/threat-model.md`](docs/threat-model.md).)
+- **100% Offline-First**: Built from the ground up to operate completely without internet connectivity. All scheduling, audio soundscapes, NLP parsing, spaced repetition, FTS5 search, and encrypted local SQLite storage (`sqlite3mc` SQLCipher 4 compat) execute entirely on-device. (Real-device Android Keystore hardware verification is pending — see [`docs/threat-model.md`](docs/threat-model.md).)
 - **Bangla-First & Bilingual**: Deep linguistic support for Bangla Unicode script (`বাংলা`), English (`en_US`), and colloquial Banglish (`"shokal 7tay alarm dao"`).
 - **True OLED Black & Lime Bold (#000000 / #B6FF00)**: Ultra-minimalist aesthetic designed for high cognitive focus and maximum energy conservation on AMOLED displays.
 - **Zero-Knowledge Ciphertext Backend**: The NestJS sync server stores only authenticated, encrypted envelopes. Encryption keys never leave the user's Android hardware keystore.
@@ -88,8 +88,8 @@ Integrated **Student Mode** empowers academic learners with a mathematically ver
 - **Bilateral Debt Ledger**: Tracks money borrowed (*"I Owe Them"*) versus money lent (*"They Owe Me"*), supporting micro-repayments, remaining balances, and CSV export.
 - **Account Segregation**: Multi-account attribution across Cash, bKash, Nagad, and Bank accounts with monthly budget thresholds.
 
-### 7. Zero-Knowledge Sync Design & Local Storage Roadmap
-- **Local Storage Status (Honest Disclosure)**: Runtime storage currently uses **unencrypted JSON** (`daybook_state_v1.json`, schema v3) behind repository ports. Moving to **Drift + SQLCipher + FTS5** backed by the Android Hardware Keystore is scheduled as the **Storage Foundation** milestone after Part 16 and before Part 17 (see [`docs/backlog.md`](docs/backlog.md) and [`docs/threat-model.md`](docs/threat-model.md)).
+### 7. Encrypted Local Storage (Drift + `sqlite3mc` + FTS5) & Zero-Knowledge Sync Design
+- **Local Storage (Implemented — Storage Foundation)**: Runtime state persists in **Drift 2.36.0** + **`sqlite3` 3.5.2** (`sqlite3mc` build hook, SQLCipher 4 compat mode: AES-256-CBC + HMAC-SHA512, 4096-byte pages) + **FTS5** (`unicode61 remove_diacritics 0`), with a 256-bit random master key stored in **`flutter_secure_storage` 11.2.0** (`resetOnError: false`). Legacy unencrypted JSON migrates once transactionally and is zero-overwritten/deleted after row-count verification. Real-device Android Keystore verification is **not measured** yet — see [`docs/decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md`](docs/decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md) and [`docs/threat-model.md`](docs/threat-model.md).
 - **Backend Sync Architecture**: The NestJS sync backend stores only opaque base64 envelopes with Last-Write-Wins (LWW) conflict resolution (client HTTP sync wiring pending).
 - **Session Auto-Lock**: In-memory PIN lock service (`BiometricLockService`) with native `local_auth` integration pending.
 

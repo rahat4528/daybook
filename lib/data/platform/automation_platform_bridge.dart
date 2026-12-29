@@ -76,4 +76,38 @@ class AutomationPlatformBridge implements DndControllerPort, AutomationScheduler
       // Non-Android platforms gracefully no-op.
     }
   }
+
+  /// Drains any inexact schedule triggers fired while the Flutter engine was closed.
+  Future<List<FiredScheduleEvent>> consumePendingFiredSchedules() async {
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>('consumePendingFiredSchedules');
+      if (raw == null) return const [];
+      return raw
+          .whereType<Map>()
+          .map((item) => FiredScheduleEvent(
+                id: item['id']?.toString() ?? '',
+                kind: item['kind']?.toString() ?? 'rule',
+                firedAt: DateTime.fromMillisecondsSinceEpoch(
+                  (item['firedAtMs'] as num?)?.toInt() ?? 0,
+                ),
+              ))
+          .where((e) => e.id.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+}
+
+/// Represents a persisted Android inexact schedule trigger drained back into Dart.
+class FiredScheduleEvent {
+  final String id;
+  final String kind; // 'mode' | 'rule'
+  final DateTime firedAt;
+
+  const FiredScheduleEvent({
+    required this.id,
+    required this.kind,
+    required this.firedAt,
+  });
 }

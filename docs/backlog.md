@@ -4,12 +4,12 @@ This document honestly tracks what is implemented today versus what is planned o
 
 ---
 
-## 1. Storage Foundation (Hard Prerequisite: after Part 16, before Part 17)
+## 1. Storage Foundation (SHIPPED — Post-Part 16, Pre-Part 17)
 
-- **Current state**: [`lib/data/database/tables.dart`](../lib/data/database/tables.dart) holds declarative SQLite DDL specs, while runtime persistence uses **unencrypted JSON** via `LocalStorageService` (`daybook_state_v1.json`, bumped to schema `v2` in Part 15 and `v3` in Part 16 with `.bak` backup and atomic temp-file rename).
-- **Planned work**: Replace the JSON adapter behind the repository ports (`AreaRepositoryPort`, etc.) with real **Drift + SQLCipher + SQLite FTS5** backed by Android Keystore key wrapping.
-- **Hard gate**: Must ship **before Part 17** and is a mandatory prerequisite for **Part 20 (Places / Location)** and **Part 21 (Encrypted Vault)**.
-- **Until then**: Do not claim local data-at-rest encryption is active in UI, README, or store listings.
+- **Status**: **Implemented** (verified in Windows `flutter test` and Android debug APK bundling of `libsqlite3mc.so`; real-device Android Keystore runtime still **not measured**).
+- **Stack**: `drift 2.36.0`, `sqlite3 3.5.2` with `hooks.user_defines.sqlite3.source: sqlite3mc` (SQLCipher 4 compat), FTS5 (`unicode61 remove_diacritics 0` with `LIKE` fallback), and `flutter_secure_storage 11.2.0` (`resetOnError: false`). See [`ADR-0018`](decisions/ADR-0018-storage-foundation-drift-sqlite3mc-fts5.md).
+- **Migration**: One-time ACID import from `daybook_state_v1.json` (v1/v2/v3) with row-count verification before zero-overwriting and deleting plaintext `.json`, `.bak`, and `.tmp`. Corrupted legacy files fail safe and are preserved.
+- **Follow-up normalization**: Domain collections currently store indexed relational columns + lossless `raw_json`; Parts 17, 20, and 21 will add dedicated normalized tables via `MigrationStrategy.onUpgrade`.
 
 ---
 
@@ -37,4 +37,4 @@ Part 10 is only **partially built** in this repository:
 | Routine player (`start_routine` automation action) | Part 18 | Port must report `"Unavailable until Part 18"` |
 | Geofences & Saved Places (`place_arrive`/`place_leave` triggers & mode source) | Part 20 | Port must report `"Unavailable until Part 20"` |
 | `READ_CALENDAR` permission, `calendar_event_start` trigger, `calendar_keyword` mode source | Part 26 | Enum values kept in schema; manifest omits `READ_CALENDAR` until Part 26 |
-| Local encryption at rest (Drift + SQLCipher + FTS5) | Storage Foundation (post-Part 16) | Required before Parts 17, 20, 21 |
+| Local encryption at rest (Drift + `sqlite3mc` SQLCipher 4 compat + FTS5) | Storage Foundation (done) | APK `libsqlite3mc.so` bundling verified; real-device Keystore test pending |

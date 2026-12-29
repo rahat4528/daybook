@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.UserManager
 import android.provider.Settings
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -27,14 +28,64 @@ class AutomationPlatformChannel(private val context: Context) : MethodChannel.Me
         const val CHANNEL_NAME = "com.daybook.daybook/automation_engine"
         const val PREFS_NAME = "daybook_automation_prefs"
         const val KEY_SCHEDULES_JSON = "persisted_schedules_json"
+        const val KEY_PENDING_FIRED_JSON = "pending_fired_events_json"
         const val ACTION_TRIGGER = "com.daybook.daybook.AUTOMATION_TRIGGER"
+        private const val MAX_PENDING_EVENTS = 50
+
+        /**
+         * Returns false while Android is in Direct Boot (pre-unlock), preventing
+         * `IllegalStateException` when accessing credential-encrypted prefs.
+         */
+        fun isCredentialStorageAvailable(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val um = context.getSystemService(Context.USER_SERVICE) as? UserManager
+                return um?.isUserUnlocked ?: false
+            }
+            return true
+        }
+
+        fun recordFiredEvent(context: Context, scheduleId: String, kind: String, firedAtMs: Long) {
+            if (!isCredentialStorageAvailable(context)) return
+            try {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val existingRaw = prefs.getString(KEY_PENDING_FIRED_JSON, "[]") ?: "[]"
+                val arr = try {
+                    JSONArray(existingRaw)
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+                val evt = JSONObject()
+                    .put("id", scheduleId)
+                    .put("kind", kind)
+                    .put("firedAtMs", firedAtMs)
+                arr.put(evt)
+
+                // Bound queue length so repeated offline firings cannot grow prefs unbounded.
+                val bounded = if (arr.length() > MAX_PENDING_EVENTS) {
+                    val trimmed = JSONArray()
+                    for (i in (arr.length() - MAX_PENDING_EVENTS) until arr.length()) {
+                        trimmed.put(arr.get(i))
+                    }
+                    trimmed
+                } else {
+                    arr
+                }
+
+                prefs.edit()
+                    .putString(KEY_PENDING_FIRED_JSON, bounded.toString())
+                    .apply()
+            } catch (_: Exception) {
+                // Keep receiver crash-safe.
+            }
+        }
 
         fun reschedulePersistedSchedules(context: Context) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val raw = prefs.getString(KEY_SCHEDULES_JSON, "[]") ?: "[]"
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
+            if (!isCredentialStorageAvailable(context)) return
             try {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val raw = prefs.getString(KEY_SCHEDULES_JSON, "[]") ?: "[]"
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
                 val arr = JSONArray(raw)
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
@@ -47,7 +98,39 @@ class AutomationPlatformChannel(private val context: Context) : MethodChannel.Me
                     scheduleInexactDaily(context, alarmManager, id, kind, hour, minute)
                 }
             } catch (_: Exception) {
-                // Keep receiver crash-safe on malformed prefs.
+                // Keep receiver crash-safe on malformed prefs or locked storage.
+            }
+        }
+
+        private fun extractScheduleIds(rawJson: String): Set<String> {
+            val ids = mutableSetOf<String>()
+            try {
+                val arr = JSONArray(rawJson)
+                for (i in 0 until arr.length()) {
+                    val id = arr.getJSONObject(i).optString("id")
+                    if (id.isNotEmpty()) ids.add(id)
+                }
+            } catch (_: Exception) {}
+            return ids
+        }
+
+        private fun cancelInexactSchedule(
+            context: Context,
+            alarmManager: AlarmManager,
+            scheduleId: String
+        ) {
+            val intent = Intent(context, AutomationReceiver::class.java).apply {
+                action = ACTION_TRIGGER
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                ("auto_$scheduleId").hashCode(),
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pi != null) {
+                alarmManager.cancel(pi)
+                pi.cancel()
             }
         }
 
@@ -76,7 +159,7 @@ class AutomationPlatformChannel(private val context: Context) : MethodChannel.Me
             }
             val pi = PendingIntent.getBroadcast(
                 context,
-                ("auto_" + scheduleId).hashCode(),
+                ("auto_$scheduleId").hashCode(),
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -128,17 +211,59 @@ class AutomationPlatformChannel(private val context: Context) : MethodChannel.Me
                 result.success(true)
             }
             "syncInexactSchedules" -> {
+                if (!isCredentialStorageAvailable(context)) {
+                    result.success(false)
+                    return
+                }
                 val rawList = call.argument<List<Map<String, Any>>>("schedules") ?: emptyList()
                 val arr = JSONArray()
+                val newIds = mutableSetOf<String>()
                 for (item in rawList) {
-                    arr.put(JSONObject(item))
+                    val obj = JSONObject(item)
+                    arr.put(obj)
+                    val id = obj.optString("id")
+                    if (id.isNotEmpty()) newIds.add(id)
                 }
-                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
+
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val previousIds = extractScheduleIds(
+                    prefs.getString(KEY_SCHEDULES_JSON, "[]") ?: "[]"
+                )
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                for (removedId in (previousIds - newIds)) {
+                    cancelInexactSchedule(context, alarmManager, removedId)
+                }
+
+                prefs.edit()
                     .putString(KEY_SCHEDULES_JSON, arr.toString())
                     .apply()
                 reschedulePersistedSchedules(context)
                 result.success(true)
+            }
+            "consumePendingFiredSchedules" -> {
+                if (!isCredentialStorageAvailable(context)) {
+                    result.success(emptyList<Map<String, Any>>())
+                    return
+                }
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val raw = prefs.getString(KEY_PENDING_FIRED_JSON, "[]") ?: "[]"
+                prefs.edit().remove(KEY_PENDING_FIRED_JSON).apply()
+
+                val output = mutableListOf<Map<String, Any>>()
+                try {
+                    val arr = JSONArray(raw)
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.getJSONObject(i)
+                        output.add(
+                            mapOf(
+                                "id" to obj.optString("id"),
+                                "kind" to obj.optString("kind", "rule"),
+                                "firedAtMs" to obj.optLong("firedAtMs", 0L)
+                            )
+                        )
+                    }
+                } catch (_: Exception) {}
+                result.success(output)
             }
             else -> result.notImplemented()
         }

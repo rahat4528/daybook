@@ -15,7 +15,11 @@ class BootCompletedReceiver : BroadcastReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED) {
 
             // Part 16: Re-register persisted INEXACT mode & rule schedules on boot/clock/timezone change.
-            AutomationPlatformChannel.reschedulePersistedSchedules(context)
+            // Direct Boot (`ACTION_LOCKED_BOOT_COMPLETED`) skips safely until credential storage unlocks.
+            if (action != Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+                AutomationPlatformChannel.isCredentialStorageAvailable(context)) {
+                AutomationPlatformChannel.reschedulePersistedSchedules(context)
+            }
         }
     }
 }

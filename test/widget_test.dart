@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:daybook/data/repositories/area_repository_port.dart';
 import 'package:daybook/main.dart';
 
 void main() {
   testWidgets('DayBookApp smoke test and navigation flow', (WidgetTester tester) async {
-    await tester.pumpWidget(const DayBookApp());
+    await tester.pumpWidget(DayBookApp(stateStore: InMemoryAppStateStore()));
     await tester.pump(const Duration(milliseconds: 100));
 
     // Verify Dashboard shows DAYBOOK header & Daily Trajectory

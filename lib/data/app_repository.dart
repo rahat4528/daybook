@@ -227,7 +227,7 @@ class AppRepository extends ChangeNotifier {
     final status = await stateStore.loadAppState(this);
     lastStorageStatus = status;
     if (status == StorageLoadStatus.notFound) {
-      // Fresh install: seed defaults + save v2 state.
+      // Fresh install: seed defaults and persist immediately via active stateStore.
       if (areaRepository.getAreas(includeArchived: true).isEmpty) {
         areaRepository.replaceAllAreas(LifeArea.defaults());
       }
